@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 서버 없음의 증거: 이 페이지는 네트워크 연결 자체가 막혀 있습니다(connect-src 'none'). 파일은 이 탭 안에서만 읽힙니다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Marginfold — 주문 × 정산 대조</title>
+<style>
+:root{--ink:#17202a;--mut:#5b6672;--line:#e3e8ee;--bg:#f6f8fa;--card:#fff;--acc:#0f766e;--acc2:#115e59;--accs:#e6f4f2;--warn:#b45309;--warns:#fff7ed;--bad:#b91c1c;--bads:#fef2f2;--ok:#166534;--oks:#f0fdf4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header .wrap{display:flex;align-items:center;gap:14px;height:56px}
+.logo{font-weight:800;font-size:18px;letter-spacing:-.3px}.logo b{color:var(--acc)}
+.pill{font-size:12px;background:var(--accs);color:var(--acc2);padding:3px 10px;border-radius:99px;font-weight:600}
+header a{margin-left:auto;color:var(--mut);font-size:13px;text-decoration:none}
+main{padding:24px 0 60px}
+h2{font-size:16px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.step{display:inline-block;background:var(--acc);color:#fff;border-radius:99px;width:22px;height:22px;text-align:center;line-height:22px;font-size:12px;margin-right:6px}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px;font-weight:600}
+input,select{width:100%;padding:8px 10px;border:1px solid #cbd5df;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hint{font-size:12px;color:var(--mut);margin-top:4px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #cbd5df;background:#fff;padding:8px 14px;color:var(--ink)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.pri:hover:not(:disabled){background:var(--acc2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.drop{border:2px dashed #b8c4d0;border-radius:10px;padding:16px;text-align:center;color:var(--mut);background:#fbfcfd}
+.drop.over{border-color:var(--acc);background:var(--accs)}
+.drop strong{color:var(--ink)}
+.fname{font-size:13px;margin-top:8px;color:var(--ok);word-break:break-all}
+.map{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.msg{padding:10px 12px;border-radius:8px;font-size:13px;margin-top:10px}
+.msg.err{background:var(--bads);color:var(--bad)}.msg.warn{background:var(--warns);color:var(--warn)}.msg.ok{background:var(--oks);color:var(--ok)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.stat .k{font-size:12px;color:var(--mut);font-weight:600}.stat .v{font-size:22px;font-weight:800;margin-top:2px;letter-spacing:-.5px}.stat .s{font-size:12px;color:var(--mut)}
+.stat.bad .v{color:var(--bad)}.stat.good .v{color:var(--ok)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.tab{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:13px}
+.tab[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab .n{opacity:.7;margin-left:4px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:520px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:#f1f5f8;font-weight:700;color:var(--mut)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+td.neg{color:var(--bad);font-weight:600}td.pos{color:var(--warn);font-weight:600}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#eef2f6}
+.tag.diff,.tag.missing,.tag.canceled_paid{background:var(--bads);color:var(--bad)}
+.tag.duplicate,.tag.orphan{background:var(--warns);color:var(--warn)}
+.tag.ok,.tag.split{background:var(--oks);color:var(--ok)}
+.note{font-size:12px;color:var(--mut);margin-top:10px}
+footer{color:var(--mut);font-size:12px;padding:0 0 40px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="logo">Margin<b>fold</b></span><span class="pill">🔒 파일이 이 브라우저 밖으로 나가지 않습니다</span><a href="index.html">소개 페이지</a></div></header>
+<main class="wrap">
+
+<section class="card" aria-labelledby="s1">
+  <h2 id="s1"><span class="step">1</span>가정값 입력</h2>
+  <div class="grid g4">
+    <div><label for="fee">예상 차감률 (%) *</label><input id="fee" inputmode="decimal" placeholder="예: 5.8" autocomplete="off"><div class="hint">마켓이 떼는 비율(수수료+결제수수료 등 합계). <b>정산서에서 확인한 값</b>을 넣으세요. 이 도구는 마켓 요율을 정해 주지 않습니다.</div></div>
+    <div><label for="tol">허용 오차</label><input id="tol" inputmode="numeric" value="1"><div class="hint">이 금액 이하 차이는 "정상"(반올림 차이). 원 단위면 1 = 1원.</div></div>
+    <div><label for="dec">금액 단위</label><select id="dec"><option value="0">원 (소수 없음)</option><option value="2">달러·유로 등 (소수 2자리)</option></select></div>
+    <div><label for="ad">광고비 합계 (선택)</label><input id="ad" inputmode="decimal" placeholder="0"><div class="hint">순마진에서 한 번에 뺍니다.</div></div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="s2">
+  <h2 id="s2"><span class="step">2</span>파일 올리기 <span class="hint" style="font-weight:400">(.csv · .xlsx — UTF-8·EUC-KR 자동 인식)</span></h2>
+  <div class="grid g2">
+    <div id="box-orders"></div>
+    <div id="box-settle"></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="pri" id="run" disabled>대조하기</button>
+    <button id="demo">견본(가상 데이터)으로 해 보기</button>
+    <span class="hint" id="runhint">가정값과 두 파일의 열 연결이 끝나면 켜집니다.</span>
+  </div>
+  <div id="runmsg"></div>
+</section>
+
+<section id="result" class="card hidden" aria-labelledby="s3">
+  <h2 id="s3"><span class="step">3</span>결과</h2>
+  <div class="cards" id="stats"></div>
+  <div class="tabs" id="tabs" role="group" aria-label="상태별 보기"></div>
+  <div class="tw"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <div class="note" id="tnote"></div>
+  <div class="row" style="margin-top:12px">
+    <button id="dl-issues">확인할 건 CSV 받기</button>
+    <button id="dl-all">전체 CSV 받기</button>
+    <button id="copy">마켓 문의문 복사</button>
+    <span class="hint" id="copied"></span>
+  </div>
+  <div class="note">※ 여기 나오는 차이는 "다시 확인할 건"입니다. 미지급·과다 정산의 확정이 아닙니다(정산 주기, 쿠폰 분담, 반품 시점 때문에 달라질 수 있음). 세무·법률 판단이 아닙니다. 예상 정산액은 위에 넣은 차감률 가정 기준입니다.</div>
+</section>
+</main>
+<footer class="wrap">Marginfold · 로컬 MVP · 계산은 정수로만 하고(부동소수점 없음) 시험 코드로 검산합니다 · xlsx 읽기에 fflate(MIT) 포함</footer>
+
+<script>
+/* fflate
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+;
+!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(f):(typeof self!='undefined'?self:this).fflate=f()}(function(){var _e={};"use strict";var t=(typeof module!='undefined'&&typeof exports=='object'?function(_f){"use strict";var e,t=";var __w=require('worker_threads');__w.parentPort.on('message',function(m){onmessage({data:m})}),postMessage=function(m,t){__w.parentPort.postMessage(m,t)},close=process.exit;self=global";try{e=require("worker_threads").Worker}catch(e){}exports.default=e?function(r,n,o,a,s){var u=!1,i=new e(r+t,{eval:!0}).on("error",(function(e){return s(e,null)})).on("message",(function(e){return s(null,e)})).on("exit",(function(e){e&&!u&&s(Error("exited with code "+e),null)}));return i.postMessage(o,a),i.terminate=function(){return u=!0,e.prototype.terminate.call(i)},i}:function(e,t,r,n,o){setImmediate((function(){return o(Error("async operations unsupported - update to Node 12+ (or Node 10-11 with the --experimental-worker CLI flag)"),null)}));var a=function(){};return{terminate:a,postMessage:a}};return _f}:function(_f){"use strict";var e={};_f.default=function(r,t,s,a,n){var o=new Worker(e[t]||(e[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return o.onmessage=function(e){var r=e.data,t=r.$e$;if(t){var s=Error(t[0]);s.code=t[1],s.stack=t[2],n(s,null)}else n(null,r)},o.postMessage(s,a),o};return _f})({}),n=Uint8Array,r=Uint16Array,e=Int32Array,i=new n([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),o=new n([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),s=new n([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),a=function(t,n){for(var i=new r(31),o=0;o<31;++o)i[o]=n+=1<<t[o-1];var s=new e(i[30]);for(o=1;o<30;++o)for(var a=i[o];a<i[o+1];++a)s[a]=a-i[o]<<5|o;return{b:i,r:s}},u=a(i,2),h=u.b,f=u.r;h[28]=258,f[258]=28;for(var l=a(o,0),c=l.b,p=l.r,v=new r(32768),d=0;d<32768;++d){var g=(43690&d)>>1|(21845&d)<<1;v[d]=((65280&(g=(61680&(g=(52428&g)>>2|(13107&g)<<2))>>4|(3855&g)<<4))>>8|(255&g)<<8)>>1}var y=function(t,n,e){for(var i=t.length,o=0,s=new r(n);o<i;++o)t[o]&&++s[t[o]-1];var a,u=new r(n);for(o=1;o<n;++o)u[o]=u[o-1]+s[o-1]<<1;if(e){a=new r(1<<n);var h=15-n;for(o=0;o<i;++o)if(t[o])for(var f=o<<4|t[o],l=n-t[o],c=u[t[o]-1]++<<l,p=c|(1<<l)-1;c<=p;++c)a[v[c]>>h]=f}else for(a=new r(i),o=0;o<i;++o)t[o]&&(a[o]=v[u[t[o]-1]++]>>15-t[o]);return a},m=new n(288);for(d=0;d<144;++d)m[d]=8;for(d=144;d<256;++d)m[d]=9;for(d=256;d<280;++d)m[d]=7;for(d=280;d<288;++d)m[d]=8;var b=new n(32);for(d=0;d<32;++d)b[d]=5;var w=y(m,9,0),x=y(m,9,1),z=y(b,5,0),k=y(b,5,1),M=function(t){for(var n=t[0],r=1;r<t.length;++r)t[r]>n&&(n=t[r]);return n},S=function(t,n,r){var e=n/8|0;return(t[e]|t[e+1]<<8)>>(7&n)&r},A=function(t,n){var r=n/8|0;return(t[r]|t[r+1]<<8|t[r+2]<<16)>>(7&n)},T=function(t){return(t+7)/8|0},D=function(t,r,e){return(null==r||r<0)&&(r=0),(null==e||e>t.length)&&(e=t.length),new n(t.subarray(r,e))};_e.FlateErrorCode={UnexpectedEOF:0,InvalidBlockType:1,InvalidLengthLiteral:2,InvalidDistance:3,StreamFinished:4,NoStreamHandler:5,InvalidHeader:6,NoCallback:7,InvalidUTF8:8,ExtraFieldTooLong:9,InvalidDate:10,FilenameTooLong:11,StreamFinishing:12,InvalidZipData:13,UnknownCompressionMethod:14};var C=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],I=function(t,n,r){var e=Error(n||C[t]);if(e.code=t,Error.captureStackTrace&&Error.captureStackTrace(e,I),!r)throw e;return e},U=function(t,r,e,a){var u=t.length,f=a?a.length:0;if(!u||r.f&&!r.l)return e||new n(0);var l=!e,p=l||2!=r.i,v=r.i;l&&(e=new n(3*u));var d=function(t){var r=e.length;if(t>r){var i=new n(Math.max(2*r,t));i.set(e),e=i}},g=r.f||0,m=r.p||0,b=r.b||0,w=r.l,z=r.d,C=r.m,U=r.n,F=8*u;do{if(!w){g=S(t,m,1);var E=S(t,m+1,3);if(m+=3,!E){var Z=t[(J=T(m)+4)-4]|t[J-3]<<8,q=J+Z;if(q>u){v&&I(0);break}p&&d(b+Z),e.set(t.subarray(J,q),b),r.b=b+=Z,r.p=m=8*q,r.f=g;continue}if(1==E)w=x,z=k,C=9,U=5;else if(2==E){var O=S(t,m,31)+257,G=S(t,m+10,15)+4,L=O+S(t,m+5,31)+1;m+=14;for(var H=new n(L),j=new n(19),N=0;N<G;++N)j[s[N]]=S(t,m+3*N,7);m+=3*G;var P=M(j),B=(1<<P)-1,Y=y(j,P,1);for(N=0;N<L;){var J,K=Y[S(t,m,B)];if(m+=15&K,(J=K>>4)<16)H[N++]=J;else{var Q=0,R=0;for(16==J?(R=3+S(t,m,3),m+=2,Q=H[N-1]):17==J?(R=3+S(t,m,7),m+=3):18==J&&(R=11+S(t,m,127),m+=7);R--;)H[N++]=Q}}var V=H.subarray(0,O),W=H.subarray(O);C=M(V),U=M(W),w=y(V,C,1),z=y(W,U,1)}else I(1);if(m>F){v&&I(0);break}}p&&d(b+131072);for(var X=(1<<C)-1,$=(1<<U)-1,_=m;;_=m){var tt=(Q=w[A(t,m)&X])>>4;if((m+=15&Q)>F){v&&I(0);break}if(Q||I(2),tt<256)e[b++]=tt;else{if(256==tt){_=m,w=null;break}var nt=tt-254;tt>264&&(nt=S(t,m,(1<<(it=i[N=tt-257]))-1)+h[N],m+=it);var rt=z[A(t,m)&$],et=rt>>4;if(rt||I(3),m+=15&rt,W=c[et],et>3){var it=o[et];W+=A(t,m)&(1<<it)-1,m+=it}if(m>F){v&&I(0);break}p&&d(b+131072);var ot=b+nt;if(b<W){var st=f-W,at=Math.min(W,ot);for(st+b<0&&I(3);b<at;++b)e[b]=a[st+b]}for(;b<ot;++b)e[b]=e[b-W]}}r.l=w,r.p=_,r.b=b,r.f=g,w&&(g=1,r.m=C,r.d=z,r.n=U)}while(!g);return b!=e.length&&l?D(e,0,b):e.subarray(0,b)},F=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8},E=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8,t[e+2]|=r>>16},Z=function(t,e){for(var i=[],o=0;o<t.length;++o)t[o]&&i.push({s:o,f:t[o]});var s=i.length,a=i.slice();if(!s)return{t:N,l:0};if(1==s){var u=new n(i[0].s+1);return u[i[0].s]=1,{t:u,l:1}}i.sort((function(t,n){return t.f-n.f})),i.push({s:-1,f:25001});var h=i[0],f=i[1],l=0,c=1,p=2;for(i[0]={s:-1,f:h.f+f.f,l:h,r:f};c!=s-1;)h=i[i[l].f<i[p].f?l++:p++],f=i[l!=c&&i[l].f<i[p].f?l++:p++],i[c++]={s:-1,f:h.f+f.f,l:h,r:f};var v=a[0].s;for(o=1;o<s;++o)a[o].s>v&&(v=a[o].s);var d=new r(v+1),g=q(i[c-1],d,0);if(g>e){o=0;var y=0,m=g-e,b=1<<m;for(a.sort((function(t,n){return d[n.s]-d[t.s]||t.f-n.f}));o<s;++o){var w=a[o].s;if(!(d[w]>e))break;y+=b-(1<<g-d[w]),d[w]=e}for(y>>=m;y>0;){var x=a[o].s;d[x]<e?y-=1<<e-d[x]++-1:++o}for(;o>=0&&y;--o){var z=a[o].s;d[z]==e&&(--d[z],++y)}g=e}return{t:new n(d),l:g}},q=function(t,n,r){return-1==t.s?Math.max(q(t.l,n,r+1),q(t.r,n,r+1)):n[t.s]=r},O=function(t){for(var n=t.length;n&&!t[--n];);for(var e=new r(++n),i=0,o=t[0],s=1,a=function(t){e[i++]=t},u=1;u<=n;++u)if(t[u]==o&&u!=n)++s;else{if(!o&&s>2){for(;s>138;s-=138)a(32754);s>2&&(a(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(a(o),--s;s>6;s-=6)a(8304);s>2&&(a(s-3<<5|8208),s=0)}for(;s--;)a(o);s=1,o=t[u]}return{c:e.subarray(0,i),n:n}},G=function(t,n){for(var r=0,e=0;e<n.length;++e)r+=t[e]*n[e];return r},L=function(t,n,r){var e=r.length,i=T(n+2);t[i]=255&e,t[i+1]=e>>8,t[i+2]=255^t[i],t[i+3]=255^t[i+1];for(var o=0;o<e;++o)t[i+o+4]=r[o];return 8*(i+4+e)},H=function(t,n,e,a,u,h,f,l,c,p,v){F(n,v++,e),++u[256];for(var d=Z(u,15),g=d.t,x=d.l,k=Z(h,15),M=k.t,S=k.l,A=O(g),T=A.c,D=A.n,C=O(M),I=C.c,U=C.n,q=new r(19),H=0;H<T.length;++H)++q[31&T[H]];for(H=0;H<I.length;++H)++q[31&I[H]];for(var j=Z(q,7),N=j.t,P=j.l,B=19;B>4&&!N[s[B-1]];--B);var Y,J,K,Q,R=p+5<<3,V=G(u,m)+G(h,b)+f,W=G(u,g)+G(h,M)+f+14+3*B+G(q,N)+2*q[16]+3*q[17]+7*q[18];if(c>=0&&R<=V&&R<=W)return L(n,v,t.subarray(c,c+p));if(F(n,v,1+(W<V)),v+=2,W<V){Y=y(g,x,0),J=g,K=y(M,S,0),Q=M;var X=y(N,P,0);for(F(n,v,D-257),F(n,v+5,U-1),F(n,v+10,B-4),v+=14,H=0;H<B;++H)F(n,v+3*H,N[s[H]]);v+=3*B;for(var $=[T,I],_=0;_<2;++_){var tt=$[_];for(H=0;H<tt.length;++H)F(n,v,X[rt=31&tt[H]]),v+=N[rt],rt>15&&(F(n,v,tt[H]>>5&127),v+=tt[H]>>12)}}else Y=w,J=m,K=z,Q=b;for(H=0;H<l;++H){var nt=a[H];if(nt>255){var rt;E(n,v,Y[257+(rt=nt>>18&31)]),v+=J[rt+257],rt>7&&(F(n,v,nt>>23&31),v+=i[rt]);var et=31&nt;E(n,v,K[et]),v+=Q[et],et>3&&(E(n,v,nt>>5&8191),v+=o[et])}else E(n,v,Y[nt]),v+=J[nt]}return E(n,v,Y[256]),v+J[256]},j=new e([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),N=new n(0),P=function(t,s,a,u,h,l){var c=l.z||t.length,v=new n(u+c+5*(1+Math.ceil(c/7e3))+h),d=v.subarray(u,v.length-h),g=l.l,y=7&(l.r||0);if(s){y&&(d[0]=l.r>>3);for(var m=j[s-1],b=m>>13,w=8191&m,x=(1<<a)-1,z=l.p||new r(32768),k=l.h||new r(x+1),M=Math.ceil(a/3),S=2*M,A=function(n){return(t[n]^t[n+1]<<M^t[n+2]<<S)&x},C=new e(25e3),I=new r(288),U=new r(32),F=0,E=0,Z=l.i||0,q=0,O=l.w||0,G=0;Z+2<c;++Z){var N=A(Z),P=32767&Z,B=k[N];if(z[P]=B,k[N]=P,O<=Z){var Y=c-Z;if((F>7e3||q>24576)&&(Y>423||!g)){y=H(t,d,0,C,I,U,E,q,G,Z-G,y),q=F=E=0,G=Z;for(var J=0;J<286;++J)I[J]=0;for(J=0;J<30;++J)U[J]=0}var K=2,Q=0,R=w,V=P-B&32767;if(Y>2&&N==A(Z-V))for(var W=Math.min(b,Y)-1,X=Math.min(32767,Z),$=Math.min(258,Y);V<=X&&--R&&P!=B;){if(t[Z+K]==t[Z+K-V]){for(var _=0;_<$&&t[Z+_]==t[Z+_-V];++_);if(_>K){if(K=_,Q=V,_>W)break;var tt=Math.min(V,_-2),nt=0;for(J=0;J<tt;++J){var rt=Z-V+J&32767,et=rt-z[rt]&32767;et>nt&&(nt=et,B=rt)}}}V+=(P=B)-(B=z[P])&32767}if(Q){C[q++]=268435456|f[K]<<18|p[Q];var it=31&f[K],ot=31&p[Q];E+=i[it]+o[ot],++I[257+it],++U[ot],O=Z+K,++F}else C[q++]=t[Z],++I[t[Z]]}}for(Z=Math.max(Z,O);Z<c;++Z)C[q++]=t[Z],++I[t[Z]];y=H(t,d,g,C,I,U,E,q,G,Z-G,y),g||(l.r=7&y|d[y/8|0]<<3,y-=7,l.h=k,l.p=z,l.i=Z,l.w=O)}else{for(Z=l.w||0;Z<c+g;Z+=65535){var st=Z+65535;st>=c&&(d[y/8|0]=g,st=c),y=L(d,y+1,t.subarray(Z,st))}l.i=c}return D(v,0,u+T(y)+h)},B=function(){for(var t=new Int32Array(256),n=0;n<256;++n){for(var r=n,e=9;--e;)r=(1&r&&-306674912)^r>>>1;t[n]=r}return t}(),Y=function(){var t=-1;return{p:function(n){for(var r=t,e=0;e<n.length;++e)r=B[255&r^n[e]]^r>>>8;t=r},d:function(){return~t}}},J=function(){var t=1,n=0;return{p:function(r){for(var e=t,i=n,o=0|r.length,s=0;s!=o;){for(var a=Math.min(s+2655,o);s<a;++s)i+=e+=r[s];e=(65535&e)+15*(e>>16),i=(65535&i)+15*(i>>16)}t=e,n=i},d:function(){return(255&(t%=65521))<<24|(65280&t)<<8|(255&(n%=65521))<<8|n>>8}}},K=function(t,r,e,i,o){if(!o&&(o={l:1},r.dictionary)){var s=r.dictionary.subarray(-32768),a=new n(s.length+t.length);a.set(s),a.set(t,s.length),t=a,o.w=s.length}return P(t,null==r.level?6:r.level,null==r.mem?o.l?Math.ceil(1.5*Math.max(8,Math.min(13,Math.log(t.length)))):20:12+r.mem,e,i,o)},Q=function(t,n){var r={};for(var e in t)r[e]=t[e];for(var e in n)r[e]=n[e];return r},R=function(t,n,r){for(var e=t(),i=""+t,o=i.slice(i.indexOf("[")+1,i.lastIndexOf("]")).replace(/\s+/g,"").split(","),s=0;s<e.length;++s){var a=e[s],u=o[s];if("function"==typeof a){n+=";"+u+"=";var h=""+a;if(a.prototype)if(-1!=h.indexOf("[native code]")){var f=h.indexOf(" ",8)+1;n+=h.slice(f,h.indexOf("(",f))}else for(var l in n+=h,a.prototype)n+=";"+u+".prototype."+l+"="+a.prototype[l];else n+=h}else r[u]=a}return n},V=[],W=function(t){var n=[];for(var r in t)t[r].buffer&&n.push((t[r]=new t[r].constructor(t[r])).buffer);return n},X=function(n,r,e,i){if(!V[e]){for(var o="",s={},a=n.length-1,u=0;u<a;++u)o=R(n[u],o,s);V[e]={c:R(n[a],o,s),e:s}}var h=Q({},V[e].e);return(0,t.default)(V[e].c+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];onmessage="+r+"}",e,h,W(h),i)},$=function(){return[n,r,e,i,o,s,h,c,x,k,v,C,y,M,S,A,T,D,I,U,Tt,it,ot]},_=function(){return[n,r,e,i,o,s,f,p,w,m,z,b,v,j,N,y,F,E,Z,q,O,G,L,H,T,D,P,K,kt,it]},tt=function(){return[pt,gt,ct,Y,B]},nt=function(){return[vt,dt]},rt=function(){return[yt,ct,J]},et=function(){return[mt]},it=function(t){return postMessage(t,[t.buffer])},ot=function(t){return t&&{out:t.size&&new n(t.size),dictionary:t.dictionary}},st=function(t,n,r,e,i,o){var s=X(r,e,i,(function(t,n){s.terminate(),o(t,n)}));return s.postMessage([t,n],n.consume?[t.buffer]:[]),function(){s.terminate()}},at=function(t){return t.ondata=function(t,n){return postMessage([t,n],[t.buffer])},function(n){n.data.length?(t.push(n.data[0],n.data[1]),postMessage([n.data[0].length])):t.flush()}},ut=function(t,n,r,e,i,o,s){var a,u=X(t,e,i,(function(t,r){t?(u.terminate(),n.ondata.call(n,t)):Array.isArray(r)?1==r.length?(n.queuedSize-=r[0],n.ondrain&&n.ondrain(r[0])):(r[1]&&u.terminate(),n.ondata.call(n,t,r[0],r[1])):s(r)}));u.postMessage(r),n.queuedSize=0,n.push=function(t,r){n.ondata||I(5),a&&n.ondata(I(4,0,1),null,!!r),n.queuedSize+=t.length,u.postMessage([t,a=r],[t.buffer])},n.terminate=function(){u.terminate()},o&&(n.flush=function(){u.postMessage([])})},ht=function(t,n){return t[n]|t[n+1]<<8},ft=function(t,n){return(t[n]|t[n+1]<<8|t[n+2]<<16|t[n+3]<<24)>>>0},lt=function(t,n){return ft(t,n)+4294967296*ft(t,n+4)},ct=function(t,n,r){for(;r;++n)t[n]=r,r>>>=8},pt=function(t,n){var r=n.filename;if(t[0]=31,t[1]=139,t[2]=8,t[8]=n.level<2?4:9==n.level?2:0,t[9]=3,0!=n.mtime&&ct(t,4,Math.floor(new Date(n.mtime||Date.now())/1e3)),r){t[3]=8;for(var e=0;e<=r.length;++e)t[e+10]=r.charCodeAt(e)}},vt=function(t){31==t[0]&&139==t[1]&&8==t[2]||I(6,"invalid gzip data");var n=t[3],r=10;4&n&&(r+=2+(t[10]|t[11]<<8));for(var e=(n>>3&1)+(n>>4&1);e>0;e-=!t[r++]);return r+(2&n)},dt=function(t){var n=t.length;return(t[n-4]|t[n-3]<<8|t[n-2]<<16|t[n-1]<<24)>>>0},gt=function(t){return 10+(t.filename?t.filename.length+1:0)},yt=function(t,n){var r=n.level,e=0==r?0:r<6?1:9==r?3:2;if(t[0]=120,t[1]=e<<6|(n.dictionary&&32),t[1]|=31-(t[0]<<8|t[1])%31,n.dictionary){var i=J();i.p(n.dictionary),ct(t,2,i.d())}},mt=function(t,n){return(8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31)&&I(6,"invalid zlib data"),(t[1]>>5&1)==+!n&&I(6,"invalid zlib data: "+(32&t[1]?"need":"unexpected")+" dictionary"),2+(t[1]>>3&4)};function bt(t,n){return"function"==typeof t&&(n=t,t={}),this.ondata=n,t}var wt=function(){function t(t,r){if("function"==typeof t&&(r=t,t={}),this.ondata=r,this.o=t||{},this.s={l:0,i:32768,w:32768,z:32768},this.b=new n(98304),this.o.dictionary){var e=this.o.dictionary.subarray(-32768);this.b.set(e,32768-e.length),this.s.i=32768-e.length}}return t.prototype.p=function(t,n){this.ondata(K(t,this.o,0,0,this.s),n)},t.prototype.push=function(t,r){this.ondata||I(5),this.s.l&&I(4);var e=t.length+this.s.z;if(e>this.b.length){if(e>2*this.b.length-32768){var i=new n(-32768&e);i.set(this.b.subarray(0,this.s.z)),this.b=i}var o=this.b.length-this.s.z;this.b.set(t.subarray(0,o),this.s.z),this.s.z=this.b.length,this.p(this.b,!1),this.b.set(this.b.subarray(-32768)),this.b.set(t.subarray(o),32768),this.s.z=t.length-o+32768,this.s.i=32766,this.s.w=32768}else this.b.set(t,this.s.z),this.s.z+=t.length;this.s.l=1&r,(this.s.z>this.s.w+8191||r)&&(this.p(this.b,r||!1),this.s.w=this.s.i,this.s.i-=2)},t.prototype.flush=function(){this.ondata||I(5),this.s.l&&I(4),this.p(this.b,!1),this.s.w=this.s.i,this.s.i-=2},t}();_e.Deflate=wt;var xt=function(){return function(t,n){ut([_,function(){return[at,wt]}],this,bt.call(this,t,n),(function(t){var n=new wt(t.data);onmessage=at(n)}),6,1)}}();function zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_],(function(t){return it(kt(t.data[0],t.data[1]))}),0,r)}function kt(t,n){return K(t,n||{},0,0)}_e.AsyncDeflate=xt,_e.deflate=zt,_e.deflateSync=kt;var Mt=function(){function t(t,r){"function"==typeof t&&(r=t,t={}),this.ondata=r;var e=t&&t.dictionary&&t.dictionary.subarray(-32768);this.s={i:0,b:e?e.length:0},this.o=new n(32768),this.p=new n(0),e&&this.o.set(e)}return t.prototype.e=function(t){if(this.ondata||I(5),this.d&&I(4),this.p.length){if(t.length){var r=new n(this.p.length+t.length);r.set(this.p),r.set(t,this.p.length),this.p=r}}else this.p=t},t.prototype.c=function(t){this.s.i=+(this.d=t||!1);var n=this.s.b,r=U(this.p,this.s,this.o);this.ondata(D(r,n,this.s.b),this.d),this.o=D(r,this.s.b-32768),this.s.b=this.o.length,this.p=D(this.p,this.s.p/8|0),this.s.p&=7},t.prototype.push=function(t,n){this.e(t),this.c(n)},t}();_e.Inflate=Mt;var St=function(){return function(t,n){ut([$,function(){return[at,Mt]}],this,bt.call(this,t,n),(function(t){var n=new Mt(t.data);onmessage=at(n)}),7,0)}}();function At(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$],(function(t){return it(Tt(t.data[0],ot(t.data[1])))}),1,r)}function Tt(t,n){return U(t,{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncInflate=St,_e.inflate=At,_e.inflateSync=Tt;var Dt=function(){function t(t,n){this.c=Y(),this.l=0,this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),this.l+=t.length,wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&gt(this.o),n&&8,this.s);this.v&&(pt(r,this.o),this.v=0),n&&(ct(r,r.length-8,this.c.d()),ct(r,r.length-4,this.l)),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Gzip=Dt,_e.Compress=Dt;var Ct=function(){return function(t,n){ut([_,tt,function(){return[at,wt,Dt]}],this,bt.call(this,t,n),(function(t){var n=new Dt(t.data);onmessage=at(n)}),8,1)}}();function It(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,tt,function(){return[Ut]}],(function(t){return it(Ut(t.data[0],t.data[1]))}),2,r)}function Ut(t,n){n||(n={});var r=Y(),e=t.length;r.p(t);var i=K(t,n,gt(n),8),o=i.length;return pt(i,n),ct(i,o-8,r.d()),ct(i,o-4,e),i}_e.AsyncGzip=Ct,_e.AsyncCompress=Ct,_e.gzip=It,_e.compress=It,_e.gzipSync=Ut,_e.compressSync=Ut;var Ft=function(){function t(t,n){this.v=1,this.r=0,Mt.call(this,t,n)}return t.prototype.push=function(t,r){if(Mt.prototype.e.call(this,t),this.r+=t.length,this.v){var e=this.p.subarray(this.v-1),i=e.length>3?vt(e):4;if(i>e.length){if(!r)return}else this.v>1&&this.onmember&&this.onmember(this.r-e.length);this.p=e.subarray(i),this.v=0}Mt.prototype.c.call(this,r),!this.s.f||this.s.l||r||(this.v=T(this.s.p)+9,this.s={i:0},this.o=new n(0),this.push(new n(0),r))},t}();_e.Gunzip=Ft;var Et=function(){return function(t,n){var r=this;ut([$,nt,function(){return[at,Mt,Ft]}],this,bt.call(this,t,n),(function(t){var n=new Ft(t.data);n.onmember=function(t){return postMessage(t)},onmessage=at(n)}),9,0,(function(t){return r.onmember&&r.onmember(t)}))}}();function Zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,nt,function(){return[qt]}],(function(t){return it(qt(t.data[0],t.data[1]))}),3,r)}function qt(t,r){var e=vt(t);return e+8>t.length&&I(6,"invalid gzip data"),U(t.subarray(e,-8),{i:2},r&&r.out||new n(dt(t)),r&&r.dictionary)}_e.AsyncGunzip=Et,_e.gunzip=Zt,_e.gunzipSync=qt;var Ot=function(){function t(t,n){this.c=J(),this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&(this.o.dictionary?6:2),n&&4,this.s);this.v&&(yt(r,this.o),this.v=0),n&&ct(r,r.length-4,this.c.d()),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Zlib=Ot;var Gt=function(){return function(t,n){ut([_,rt,function(){return[at,wt,Ot]}],this,bt.call(this,t,n),(function(t){var n=new Ot(t.data);onmessage=at(n)}),10,1)}}();function Lt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,rt,function(){return[Ht]}],(function(t){return it(Ht(t.data[0],t.data[1]))}),4,r)}function Ht(t,n){n||(n={});var r=J();r.p(t);var e=K(t,n,n.dictionary?6:2,4);return yt(e,n),ct(e,e.length-4,r.d()),e}_e.AsyncZlib=Gt,_e.zlib=Lt,_e.zlibSync=Ht;var jt=function(){function t(t,n){Mt.call(this,t,n),this.v=t&&t.dictionary?2:1}return t.prototype.push=function(t,n){if(Mt.prototype.e.call(this,t),this.v){if(this.p.length<6&&!n)return;this.p=this.p.subarray(mt(this.p,this.v-1)),this.v=0}n&&(this.p.length<4&&I(6,"invalid zlib data"),this.p=this.p.subarray(0,-4)),Mt.prototype.c.call(this,n)},t}();_e.Unzlib=jt;var Nt=function(){return function(t,n){ut([$,et,function(){return[at,Mt,jt]}],this,bt.call(this,t,n),(function(t){var n=new jt(t.data);onmessage=at(n)}),11,0)}}();function Pt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,et,function(){return[Bt]}],(function(t){return it(Bt(t.data[0],ot(t.data[1])))}),5,r)}function Bt(t,n){return U(t.subarray(mt(t,n&&n.dictionary),-4),{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncUnzlib=Nt,_e.unzlib=Pt,_e.unzlibSync=Bt;var Yt=function(){function t(t,n){this.o=bt.call(this,t,n)||{},this.G=Ft,this.I=Mt,this.Z=jt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r){t.ondata(n,r)}},t.prototype.push=function(t,r){if(this.ondata||I(5),this.s)this.s.push(t,r);else{if(this.p&&this.p.length){var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length)}else this.p=t;this.p.length>2&&(this.s=31==this.p[0]&&139==this.p[1]&&8==this.p[2]?new this.G(this.o):8!=(15&this.p[0])||this.p[0]>>4>7||(this.p[0]<<8|this.p[1])%31?new this.I(this.o):new this.Z(this.o),this.i(),this.s.push(this.p,r),this.p=null)}},t}();_e.Decompress=Yt;var Jt=function(){function t(t,n){Yt.call(this,t,n),this.queuedSize=0,this.G=Et,this.I=St,this.Z=Nt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r,e){t.ondata(n,r,e)},this.s.ondrain=function(n){t.queuedSize-=n,t.ondrain&&t.ondrain(n)}},t.prototype.push=function(t,n){this.queuedSize+=t.length,Yt.prototype.push.call(this,t,n)},t}();function Kt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),31==t[0]&&139==t[1]&&8==t[2]?Zt(t,n,r):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?At(t,n,r):Pt(t,n,r)}function Qt(t,n){return 31==t[0]&&139==t[1]&&8==t[2]?qt(t,n):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?Tt(t,n):Bt(t,n)}_e.AsyncDecompress=Jt,_e.decompress=Kt,_e.decompressSync=Qt;var Rt=function(t,r,e,i){for(var o in t){var s=t[o],a=r+o,u=i;Array.isArray(s)&&(u=Q(i,s[1]),s=s[0]),s instanceof n?e[a]=[s,u]:(e[a+="/"]=[new n(0),u],Rt(s,a,e,i))}},Vt="undefined"!=typeof TextEncoder&&new TextEncoder,Wt="undefined"!=typeof TextDecoder&&new TextDecoder,Xt=0;try{Wt.decode(N,{stream:!0}),Xt=1}catch(t){}var $t=function(t){for(var n="",r=0;;){var e=t[r++],i=(e>127)+(e>223)+(e>239);if(r+i>t.length)return{s:n,r:D(t,r-1)};i?3==i?(e=((15&e)<<18|(63&t[r++])<<12|(63&t[r++])<<6|63&t[r++])-65536,n+=String.fromCharCode(55296|e>>10,56320|1023&e)):n+=String.fromCharCode(1&i?(31&e)<<6|63&t[r++]:(15&e)<<12|(63&t[r++])<<6|63&t[r++]):n+=String.fromCharCode(e)}},_t=function(){function t(t){this.ondata=t,Xt?this.t=new TextDecoder:this.p=N}return t.prototype.push=function(t,r){if(this.ondata||I(5),r=!!r,this.t)return this.ondata(this.t.decode(t,{stream:!0}),r),void(r&&(this.t.decode().length&&I(8),this.t=null));this.p||I(4);var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length);var i=$t(e),o=i.s,s=i.r;r?(s.length&&I(8),this.p=null):this.p=s,this.ondata(o,r)},t}();_e.DecodeUTF8=_t;var tn=function(){function t(t){this.ondata=t}return t.prototype.push=function(t,n){this.ondata||I(5),this.d&&I(4),this.ondata(nn(t),this.d=n||!1)},t}();function nn(t,r){if(r){for(var e=new n(t.length),i=0;i<t.length;++i)e[i]=t.charCodeAt(i);return e}if(Vt)return Vt.encode(t);var o=t.length,s=new n(t.length+(t.length>>1)),a=0,u=function(t){s[a++]=t};for(i=0;i<o;++i){if(a+5>s.length){var h=new n(a+8+(o-i<<1));h.set(s),s=h}var f=t.charCodeAt(i);f<128||r?u(f):f<2048?(u(192|f>>6),u(128|63&f)):f>55295&&f<57344?(u(240|(f=65536+(1047552&f)|1023&t.charCodeAt(++i))>>18),u(128|f>>12&63),u(128|f>>6&63),u(128|63&f)):(u(224|f>>12),u(128|f>>6&63),u(128|63&f))}return D(s,0,a)}function rn(t,n){if(n){for(var r="",e=0;e<t.length;e+=16384)r+=String.fromCharCode.apply(null,t.subarray(e,e+16384));return r}if(Wt)return Wt.decode(t);var i=$t(t),o=i.s;return(r=i.r).length&&I(8),o}_e.EncodeUTF8=tn,_e.strToU8=nn,_e.strFromU8=rn;var en=function(t){return 1==t?3:t<6?2:9==t?1:0},on=function(t,n){return n+30+ht(t,n+26)+ht(t,n+28)},sn=function(t,n,r){var e=ht(t,n+28),i=rn(t.subarray(n+46,n+46+e),!(2048&ht(t,n+8))),o=n+46+e,s=ft(t,n+20),a=r&&4294967295==s?an(t,o):[s,ft(t,n+24),ft(t,n+42)],u=a[0],h=a[1],f=a[2];return[ht(t,n+10),u,h,i,o+ht(t,n+30)+ht(t,n+32),f]},an=function(t,n){for(;1!=ht(t,n);n+=4+ht(t,n+2));return[lt(t,n+12),lt(t,n+4),lt(t,n+20)]},un=function(t){var n=0;if(t)for(var r in t){var e=t[r].length;e>65535&&I(9),n+=e+4}return n},hn=function(t,n,r,e,i,o,s,a){var u=e.length,h=r.extra,f=a&&a.length,l=un(h);ct(t,n,null!=s?33639248:67324752),n+=4,null!=s&&(t[n++]=20,t[n++]=r.os),t[n]=20,n+=2,t[n++]=r.flag<<1|(o<0&&8),t[n++]=i&&8,t[n++]=255&r.compression,t[n++]=r.compression>>8;var c=new Date(null==r.mtime?Date.now():r.mtime),p=c.getFullYear()-1980;if((p<0||p>119)&&I(10),ct(t,n,p<<25|c.getMonth()+1<<21|c.getDate()<<16|c.getHours()<<11|c.getMinutes()<<5|c.getSeconds()>>1),n+=4,-1!=o&&(ct(t,n,r.crc),ct(t,n+4,o<0?-o-2:o),ct(t,n+8,r.size)),ct(t,n+12,u),ct(t,n+14,l),n+=16,null!=s&&(ct(t,n,f),ct(t,n+6,r.attrs),ct(t,n+10,s),n+=14),t.set(e,n),n+=u,l)for(var v in h){var d=h[v],g=d.length;ct(t,n,+v),ct(t,n+2,g),t.set(d,n+4),n+=4+g}return f&&(t.set(a,n),n+=f),n},fn=function(t,n,r,e,i){ct(t,n,101010256),ct(t,n+8,r),ct(t,n+10,r),ct(t,n+12,e),ct(t,n+16,i)},ln=function(){function t(t){this.filename=t,this.c=Y(),this.size=0,this.compression=0}return t.prototype.process=function(t,n){this.ondata(null,t,n)},t.prototype.push=function(t,n){this.ondata||I(5),this.c.p(t),this.size+=t.length,n&&(this.crc=this.c.d()),this.process(t,n||!1)},t}();_e.ZipPassThrough=ln;var cn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new wt(n,(function(t,n){r.ondata(null,t,n)})),this.compression=8,this.flag=en(n.level)}return t.prototype.process=function(t,n){try{this.d.push(t,n)}catch(t){this.ondata(t,null,n)}},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.ZipDeflate=cn;var pn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new xt(n,(function(t,n,e){r.ondata(t,n,e)})),this.compression=8,this.flag=en(n.level),this.terminate=this.d.terminate}return t.prototype.process=function(t,n){this.d.push(t,n)},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.AsyncZipDeflate=pn;var vn=function(){function t(t){this.ondata=t,this.u=[],this.d=1}return t.prototype.add=function(t){var r=this;if(this.ondata||I(5),2&this.d)this.ondata(I(4+8*(1&this.d),0,1),null,!1);else{var e=nn(t.filename),i=e.length,o=t.comment,s=o&&nn(o),a=i!=t.filename.length||s&&o.length!=s.length,u=i+un(t.extra)+30;i>65535&&this.ondata(I(11,0,1),null,!1);var h=new n(u);hn(h,0,t,e,a,-1);var f=[h],l=function(){for(var t=0,n=f;t<n.length;t++)r.ondata(null,n[t],!1);f=[]},c=this.d;this.d=0;var p=this.u.length,v=Q(t,{f:e,u:a,o:s,t:function(){t.terminate&&t.terminate()},r:function(){if(l(),c){var t=r.u[p+1];t?t.r():r.d=1}c=1}}),d=0;t.ondata=function(e,i,o){if(e)r.ondata(e,i,o),r.terminate();else if(d+=i.length,f.push(i),o){var s=new n(16);ct(s,0,134695760),ct(s,4,t.crc),ct(s,8,d),ct(s,12,t.size),f.push(s),v.c=d,v.b=u+d+16,v.crc=t.crc,v.size=t.size,c&&v.r(),c=1}else c&&l()},this.u.push(v)}},t.prototype.end=function(){var t=this;2&this.d?this.ondata(I(4+8*(1&this.d),0,1),null,!0):(this.d?this.e():this.u.push({r:function(){1&t.d&&(t.u.splice(-1,1),t.e())},t:function(){}}),this.d=3)},t.prototype.e=function(){for(var t=0,r=0,e=0,i=0,o=this.u;i<o.length;i++)e+=46+(h=o[i]).f.length+un(h.extra)+(h.o?h.o.length:0);for(var s=new n(e+22),a=0,u=this.u;a<u.length;a++){var h;hn(s,t,h=u[a],h.f,h.u,-h.c-2,r,h.o),t+=46+h.f.length+un(h.extra)+(h.o?h.o.length:0),r+=h.b}fn(s,t,this.u.length,e,r),this.ondata(null,s,!0),this.d=2},t.prototype.terminate=function(){for(var t=0,n=this.u;t<n.length;t++)n[t].t();this.d=2},t}();function dn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i={};Rt(t,"",i,r);var o=Object.keys(i),s=o.length,a=0,u=0,h=s,f=Array(s),l=[],c=function(){for(var t=0;t<l.length;++t)l[t]()},p=function(t,n){xn((function(){e(t,n)}))};xn((function(){p=e}));var v=function(){var t=new n(u+22),r=a,e=u-a;u=0;for(var i=0;i<h;++i){var o=f[i];try{var s=o.c.length;hn(t,u,o,o.f,o.u,s);var l=30+o.f.length+un(o.extra),c=u+l;t.set(o.c,c),hn(t,a,o,o.f,o.u,s,u,o.m),a+=16+l+(o.m?o.m.length:0),u=c+s}catch(t){return p(t,null)}}fn(t,a,f.length,e,r),p(null,t)};s||v();for(var d=function(t){var n=o[t],r=i[n],e=r[0],h=r[1],d=Y(),g=e.length;d.p(e);var y=nn(n),m=y.length,b=h.comment,w=b&&nn(b),x=w&&w.length,z=un(h.extra),k=0==h.level?0:8,M=function(r,e){if(r)c(),p(r,null);else{var i=e.length;f[t]=Q(h,{size:g,crc:d.d(),c:e,f:y,m:w,u:m!=n.length||w&&b.length!=x,compression:k}),a+=30+m+z+i,u+=76+2*(m+z)+(x||0)+i,--s||v()}};if(m>65535&&M(I(11,0,1),null),k)if(g<16e4)try{M(null,kt(e,h))}catch(t){M(t,null)}else l.push(zt(e,h,M));else M(null,e)},g=0;g<h;++g)d(g);return c}function gn(t,r){r||(r={});var e={},i=[];Rt(t,"",e,r);var o=0,s=0;for(var a in e){var u=e[a],h=u[0],f=u[1],l=0==f.level?0:8,c=(M=nn(a)).length,p=f.comment,v=p&&nn(p),d=v&&v.length,g=un(f.extra);c>65535&&I(11);var y=l?kt(h,f):h,m=y.length,b=Y();b.p(h),i.push(Q(f,{size:h.length,crc:b.d(),c:y,f:M,m:v,u:c!=a.length||v&&p.length!=d,o:o,compression:l})),o+=30+c+g+m,s+=76+2*(c+g)+(d||0)+m}for(var w=new n(s+22),x=o,z=s-o,k=0;k<i.length;++k){var M;hn(w,(M=i[k]).o,M,M.f,M.u,M.c.length);var S=30+M.f.length+un(M.extra);w.set(M.c,M.o+S),hn(w,o,M,M.f,M.u,M.c.length,M.o,M.m),o+=16+S+(M.m?M.m.length:0)}return fn(w,o,i.length,z,x),w}_e.Zip=vn,_e.zip=dn,_e.zipSync=gn;var yn=function(){function t(){}return t.prototype.push=function(t,n){this.ondata(null,t,n)},t.compression=0,t}();_e.UnzipPassThrough=yn;var mn=function(){function t(){var t=this;this.i=new Mt((function(n,r){t.ondata(null,n,r)}))}return t.prototype.push=function(t,n){try{this.i.push(t,n)}catch(t){this.ondata(t,null,n)}},t.compression=8,t}();_e.UnzipInflate=mn;var bn=function(){function t(t,n){var r=this;n<32e4?this.i=new Mt((function(t,n){r.ondata(null,t,n)})):(this.i=new St((function(t,n,e){r.ondata(t,n,e)})),this.terminate=this.i.terminate)}return t.prototype.push=function(t,n){this.i.terminate&&(t=D(t,0)),this.i.push(t,n)},t.compression=8,t}();_e.AsyncUnzipInflate=bn;var wn=function(){function t(t){this.onfile=t,this.k=[],this.o={0:yn},this.p=N}return t.prototype.push=function(t,r){var e=this;if(this.onfile||I(5),this.p||I(4),this.c>0){var i=Math.min(this.c,t.length),o=t.subarray(0,i);if(this.c-=i,this.d?this.d.push(o,!this.c):this.k[0].push(o),(t=t.subarray(i)).length)return this.push(t,r)}else{var s=0,a=0,u=void 0,h=void 0;this.p.length?t.length?((h=new n(this.p.length+t.length)).set(this.p),h.set(t,this.p.length)):h=this.p:h=t;for(var f=h.length,l=this.c,c=l&&this.d,p=function(){var t,n=ft(h,a);if(67324752==n){s=1,u=a,v.d=null,v.c=0;var r=ht(h,a+6),i=ht(h,a+8),o=2048&r,c=8&r,p=ht(h,a+26),d=ht(h,a+28);if(f>a+30+p+d){var g=[];v.k.unshift(g),s=2;var y,m=ft(h,a+18),b=ft(h,a+22),w=rn(h.subarray(a+30,a+=30+p),!o);4294967295==m?(t=c?[-2]:an(h,a),m=t[0],b=t[1]):c&&(m=-1),a+=d,v.c=m;var x={name:w,compression:i,start:function(){if(x.ondata||I(5),m){var t=e.o[i];t||x.ondata(I(14,"unknown compression type "+i,1),null,!1),(y=m<0?new t(w):new t(w,m,b)).ondata=function(t,n,r){x.ondata(t,n,r)};for(var n=0,r=g;n<r.length;n++)y.push(r[n],!1);e.k[0]==g&&e.c?e.d=y:y.push(N,!0)}else x.ondata(null,N,!0)},terminate:function(){y&&y.terminate&&y.terminate()}};m>=0&&(x.size=m,x.originalSize=b),v.onfile(x)}return"break"}if(l){if(134695760==n)return u=a+=12+(-2==l&&8),s=3,v.c=0,"break";if(33639248==n)return u=a-=4,s=3,v.c=0,"break"}},v=this;a<f-4&&"break"!==p();++a);if(this.p=N,l<0){var d=h.subarray(0,s?u-12-(-2==l&&8)-(134695760==ft(h,u-16)&&4):a);c?c.push(d,!!s):this.k[+(2==s)].push(d)}if(2&s)return this.push(h.subarray(a),r);this.p=h.subarray(a)}r&&(this.c&&I(13),this.p=null)},t.prototype.register=function(t){this.o[t.compression]=t},t}();_e.Unzip=wn;var xn="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(t){t()};function zn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=[],o=function(){for(var t=0;t<i.length;++t)i[t]()},s={},a=function(t,n){xn((function(){e(t,n)}))};xn((function(){a=e}));for(var u=t.length-22;101010256!=ft(t,u);--u)if(!u||t.length-u>65558)return a(I(13,0,1),null),o;var h=ht(t,u+8);if(h){var f=h,l=ft(t,u+16),c=4294967295==l||65535==f;if(c){var p=ft(t,u-12);(c=101075792==ft(t,p))&&(f=h=ft(t,p+32),l=ft(t,p+48))}for(var v=r&&r.filter,d=function(r){var e=sn(t,l,c),u=e[0],f=e[1],p=e[2],d=e[3],g=e[4],y=on(t,e[5]);l=g;var m=function(t,n){t?(o(),a(t,null)):(n&&(s[d]=n),--h||a(null,s))};if(!v||v({name:d,size:f,originalSize:p,compression:u}))if(u)if(8==u){var b=t.subarray(y,y+f);if(p<524288||f>.8*p)try{m(null,Tt(b,{out:new n(p)}))}catch(t){m(t,null)}else i.push(At(b,{size:p},m))}else m(I(14,"unknown compression type "+u,1),null);else m(null,D(t,y,y+f));else m(null,null)},g=0;g<f;++g)d()}else a(null,{});return o}function kn(t,r){for(var e={},i=t.length-22;101010256!=ft(t,i);--i)(!i||t.length-i>65558)&&I(13);var o=ht(t,i+8);if(!o)return{};var s=ft(t,i+16),a=4294967295==s||65535==o;if(a){var u=ft(t,i-12);(a=101075792==ft(t,u))&&(o=ft(t,u+32),s=ft(t,u+48))}for(var h=r&&r.filter,f=0;f<o;++f){var l=sn(t,s,a),c=l[0],p=l[1],v=l[2],d=l[3],g=l[4],y=on(t,l[5]);s=g,h&&!h({name:d,size:p,originalSize:v,compression:c})||(c?8==c?e[d]=Tt(t.subarray(y,y+p),{out:new n(v)}):I(14,"unknown compression type "+c):e[d]=D(t,y,y+p))}return e}_e.unzip=zn,_e.unzipSync=kn;return _e});
+
+</script>
+<script>
+/**
+ * Marginfold engine — 주문 파일 × 정산 파일 결정적 대조 (서버 없음, 의존성 없음)
+* 브라우저(<script> 인라인), Node(require), CLI, MCP가 같은 파일을 씁니다.
+ *
+ * 입력
+ *   orders:      [[주문번호, 결제금액, 원가(선택,''=없음), 상태(선택)], ...]   (같은 주문번호 여러 줄 = 상품 줄, 합산)
+ *   settlements: [[주문번호, 정산금액], ...]                                  (같은 주문번호 여러 줄 = 분할·환불·중복 가능, 합산)
+ *   config:      { feeRatePct:'5.8', tolerance:'1', decimals:'0'|'2', adSpend:'0' }
+ *                feeRatePct = "예상 차감률(%)". 마켓 수수료율을 이 도구가 정해 주지 않습니다. 사용자가 정산서로 확인한 값.
+ *                tolerance  = 허용 오차(최소 화폐 단위. 원이면 1 = 1원).
+ *
+ * 돈은 전부 정수(최소 화폐 단위)로 계산합니다. 부동소수점 없음.
+ * 예상 정산액 = 반올림(결제금액 × (100% − 차감률)), 주문(취소 제외 줄 합계) 단위로 한 번만 반올림.
+ *
+ * 상태: ok · split(분할 정산, 합계 일치) · diff · duplicate · missing · orphan · canceled · canceled_paid
+ *       이슈 = diff, duplicate, missing, orphan, canceled_paid
+ *
+ * 결과는 "다시 확인할 건"이지 "미지급 확정"이 아닙니다(정산 주기·쿠폰 분담·반품 시점 때문에 차이가 날 수 있음).
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MarginfoldEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const clean = t => String(t ?? '').trim();
+  // 휴대폰·이메일 모양은 주문번호/상태 칸에 있으면 개인정보 의심으로 건너뜀. 긴 숫자 주문번호 속 우연한 일치는 앞뒤 숫자 검사로 피함.
+  const PII = /[\p{Cc}\p{Cf}]|(?<!\d)01[016789][ -]?\d{3,4}[ -]?\d{4}(?!\d)|\S+@\S+\.\S+/u;
+  const CANCEL = /취소|반품|환불|철회|cancel|refund|return/i;
+  const MAX_ROWS = 200000;
+  const ISSUE = new Set(['diff', 'duplicate', 'missing', 'orphan', 'canceled_paid']);
+
+  /** "1,234" "₩1,234" "1234원" "(1,234)" "-1,234" → 최소 화폐 단위 정수. 해석 불가면 null */
+  function parseMoney(text, dec) {
+    let s = clean(text).normalize('NFKC').replace(/[−–—]/g, '-');
+    if (!s) return null;
+    let neg = false;
+    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+    s = s.replace(/KRW|USD|원|₩|\$|\s/gi, '').replace(/,/g, '');
+    if (s.startsWith('-')) { neg = !neg; s = s.slice(1); } else if (s.startsWith('+')) s = s.slice(1);
+    const m = /^(\d{1,8})(?:\.(\d+))?$/.exec(s);
+    if (!m) return null;
+    const frac = m[2] || '';
+    if (frac.length > dec && !/^0*$/.test(frac.slice(dec))) return null; // 허용 자릿수 밖 소수는 거부(조용히 자르지 않음)
+    const minor = Number(m[1]) * 10 ** dec + (dec ? Number((frac + '00').slice(0, dec)) : 0);
+    return neg ? -minor : minor;
+  }
+
+  /** "5.8" → 580 (1/100 %). 0~100%, 소수 둘째 자리까지. 아니면 null */
+  function parseBp(text) {
+    const s = clean(text);
+    const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(s);
+    if (!m) return null;
+    const bp = Number(m[1]) * 100 + Number(((m[2] || '') + '00').slice(0, 2));
+    return bp > 10000 ? null : bp;
+  }
+
+  /** 반올림(0.5 올림, 부호 대칭) 정수 나눗셈. d > 0 */
+  function roundDiv(n, d) {
+    const a = Math.floor((Math.abs(n) * 2 + d) / (2 * d));
+    return n < 0 ? -a : a;
+  }
+
+  function expectedSettle(amount, feeBp) {
+    return roundDiv(amount * (10000 - feeBp), 10000);
+  }
+
+  function fmtMoney(minor, dec) {
+    const neg = minor < 0, a = Math.abs(minor);
+    const major = dec ? Math.floor(a / 10 ** dec) : a;
+    let s = String(major).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (dec) s += '.' + String(a % 10 ** dec).padStart(dec, '0');
+    return (neg ? '-' : '') + s;
+  }
+
+  function fmtBp(bp) {
+    if (bp === null || bp === undefined) return '-';
+    const neg = bp < 0, a = Math.abs(bp);
+    return (neg ? '-' : '') + Math.floor(a / 100) + '.' + String(a % 100).padStart(2, '0') + '%';
+  }
+
+  function readConfig(c) {
+    const cfg = Object.assign({ feeRatePct: '', tolerance: '1', decimals: '0', adSpend: '0' }, c || {});
+    const issues = [];
+    const dec = String(cfg.decimals).trim() === '2' ? 2 : String(cfg.decimals).trim() === '0' ? 0 : null;
+    if (dec === null) issues.push({ table: 'config', i: -1, msg: 'decimals must be 0 or 2' });
+    const feeBp = parseBp(cfg.feeRatePct);
+    if (feeBp === null) issues.push({ table: 'config', i: -1, msg: 'feeRatePct must be 0~100 with up to 2 decimals' });
+    const tol = /^\d{1,9}$/.test(clean(cfg.tolerance)) ? Number(clean(cfg.tolerance)) : null;
+    if (tol === null) issues.push({ table: 'config', i: -1, msg: 'tolerance must be a non-negative integer (minor units)' });
+    let ad = 0;
+    if (dec !== null && clean(cfg.adSpend) !== '') {
+      ad = parseMoney(cfg.adSpend, dec);
+      if (ad === null || ad < 0) { issues.push({ table: 'config', i: -1, msg: 'adSpend must be a non-negative amount' }); ad = 0; }
+    }
+    return { dec, feeBp, tol, ad, issues };
+  }
+
+  function reconcile(input) {
+    const s = input || {};
+    const cfg = readConfig(s.config);
+    const issues = cfg.issues.slice();
+    if (issues.length) return { ok: false, issues, lines: [], summary: null };
+    const { dec, feeBp, tol } = cfg;
+    const fail = (table, i, msg) => issues.push({ table, i, msg });
+
+    const orderRows = Array.isArray(s.orders) ? s.orders : [];
+    const setRows = Array.isArray(s.settlements) ? s.settlements : [];
+    if (orderRows.length > MAX_ROWS || setRows.length > MAX_ROWS) {
+      return { ok: false, issues: [{ table: 'config', i: -1, msg: `row limit ${MAX_ROWS} exceeded` }], lines: [], summary: null };
+    }
+
+    // ── 주문 읽기 ──
+    const orders = new Map();
+    orderRows.forEach((row, i) => {
+      if (!Array.isArray(row) || row.length !== 4) return fail('orders', i, 'row must have 4 cells: id, amount, cost, status');
+      const [id, a, c, st] = row.map(clean);
+      if (!id || PII.test(id) || PII.test(st)) return fail('orders', i, 'missing id or personal-data-like value');
+      const amount = parseMoney(a, dec);
+      if (amount === null || amount < 0) return fail('orders', i, 'amount must be a non-negative number');
+      let cost = null;
+      if (c !== '') {
+        cost = parseMoney(c, dec);
+        if (cost === null || cost < 0) return fail('orders', i, 'cost must be a non-negative number or empty');
+      }
+      if (!orders.has(id)) orders.set(id, { id, lines: [], first: i });
+      orders.get(id).lines.push({ amount, cost, canceled: CANCEL.test(st) });
+    });
+
+    // ── 정산 읽기 ──
+    const sets = new Map();
+    setRows.forEach((row, i) => {
+      if (!Array.isArray(row) || row.length !== 2) return fail('settlements', i, 'row must have 2 cells: id, amount');
+      const [id, a] = row.map(clean);
+      if (!id || PII.test(id)) return fail('settlements', i, 'missing id or personal-data-like value');
+      const amount = parseMoney(a, dec);
+      if (amount === null) return fail('settlements', i, 'amount must be a number');
+      if (!sets.has(id)) sets.set(id, { id, amounts: [], first: i });
+      sets.get(id).amounts.push(amount);
+    });
+
+    const lines = [];
+    const sum = a => a.reduce((n, x) => n + x, 0);
+    const uniq = a => [...new Set(a)];
+
+    for (const o of orders.values()) {
+      const rows = sets.has(o.id) ? sets.get(o.id).amounts : [];
+      const net = sum(rows);
+      const active = o.lines.filter(l => !l.canceled);
+      const base = { id: o.id, rows: rows.length, hasNegativeRow: rows.some(x => x < 0), cost: null };
+      if (!active.length) {
+        const bad = rows.length > 0 && Math.abs(net) > tol;
+        lines.push({ ...base, status: bad ? 'canceled_paid' : 'canceled', orderAmount: 0, expected: 0, settled: net, diff: net });
+        continue;
+      }
+      const orderAmount = sum(active.map(l => l.amount));
+      const expected = expectedSettle(orderAmount, feeBp);
+      const cost = active.every(l => l.cost !== null) ? sum(active.map(l => l.cost)) : null;
+      let status;
+      if (!rows.length) status = 'missing';
+      else if (Math.abs(net - expected) <= tol) status = rows.length > 1 ? 'split' : 'ok';
+      else if (rows.length > 1 && Math.abs(sum(uniq(rows)) - expected) <= tol) status = 'duplicate';
+      else status = 'diff';
+      lines.push({ ...base, status, orderAmount, expected, settled: net, diff: net - expected, cost });
+    }
+
+    for (const st of sets.values()) {
+      if (orders.has(st.id)) continue;
+      const net = sum(st.amounts);
+      lines.push({ id: st.id, rows: st.amounts.length, hasNegativeRow: st.amounts.some(x => x < 0), cost: null,
+        status: 'orphan', orderAmount: 0, expected: 0, settled: net, diff: net });
+    }
+
+    // ── 요약 ──
+    const count = {}; for (const l of lines) count[l.status] = (count[l.status] || 0) + 1;
+    const by = (...st) => lines.filter(l => st.includes(l.status));
+    const matched = by('ok', 'split', 'diff', 'duplicate');
+    const normal = by('ok', 'split', 'diff');
+    const salesNormal = sum(normal.map(l => l.orderAmount));
+    const settledNormal = sum(normal.map(l => l.settled));
+    const costed = matched.filter(l => l.cost !== null);
+    const profitRows = sum(costed.map(l => l.settled - l.cost));
+    const salesCosted = sum(costed.map(l => l.orderAmount));
+    const netProfit = profitRows - cfg.ad;
+    const summary = {
+      decimals: dec, feeBp, tolerance: tol,
+      orderIds: orders.size, settlementIds: sets.size,
+      count: { ok: 0, split: 0, diff: 0, duplicate: 0, missing: 0, orphan: 0, canceled: 0, canceled_paid: 0, ...count },
+      issueCount: lines.filter(l => ISSUE.has(l.status)).length,
+      salesActive: sum(by('ok', 'split', 'diff', 'duplicate', 'missing').map(l => l.orderAmount)),
+      expectedMatched: sum(matched.map(l => l.expected)),
+      settledMatched: sum(matched.map(l => l.settled)),
+      gapMatched: sum(matched.map(l => l.diff)),
+      // 상태별 차이 합계(실제−예상). 중복·정산 없음·주문에 없는 정산이 한 숫자에 섞여 오해되지 않게 따로 둔다.
+      diffBy: Object.fromEntries(['ok', 'split', 'diff', 'duplicate', 'missing', 'orphan', 'canceled', 'canceled_paid'].map(st => [st, sum(by(st).map(l => l.diff))])),
+      missingExpected: sum(by('missing').map(l => l.expected)),
+      orphanSettled: sum(by('orphan').map(l => l.settled)),
+      canceledPaidSettled: sum(by('canceled_paid').map(l => l.settled)),
+      effectiveFeeBp: salesNormal > 0 ? roundDiv((salesNormal - settledNormal) * 10000, salesNormal) : null,
+      margin: {
+        ordersWithCost: costed.length,
+        ordersWithoutCost: matched.length - costed.length,
+        sales: salesCosted, settled: sum(costed.map(l => l.settled)), cost: sum(costed.map(l => l.cost)),
+        adSpend: cfg.ad, netProfit,
+        marginBp: salesCosted > 0 ? roundDiv(netProfit * 10000, salesCosted) : null,
+      },
+    };
+    return { ok: true, issues, lines, summary };
+  }
+
+  const STATUS_KO = {
+    ok: '정상', split: '분할 정산(합계 일치)', diff: '금액 차이', duplicate: '중복 정산 의심', missing: '정산 없음',
+    orphan: '주문 파일에 없는 정산', canceled: '취소(정산 없음/상쇄)', canceled_paid: '취소인데 정산됨',
+  };
+
+  /** CSV 수식 주입 방지(= + - @ 로 시작하면 앞에 '). */
+  function csvCell(x) {
+    let v = String(x);
+    if (/^[=+@-]/u.test(v.normalize('NFKC').replace(/[\s\p{Cf}]/gu, ''))) v = "'" + v;
+    return '"' + v.replaceAll('"', '""') + '"';
+  }
+
+  function toCsv(result, opts) {
+    const o = Object.assign({ onlyIssues: false }, opts), dec = result.summary.decimals;
+    const head = ['주문번호', '상태', '결제금액(취소 제외)', '예상 정산액', '실제 정산액(합계)', '차이(실제-예상)', '정산 줄 수', '원가'];
+    const out = [head.map(csvCell).join(',')];
+    for (const l of result.lines) {
+      if (o.onlyIssues && !ISSUE.has(l.status)) continue;
+      out.push([l.id, STATUS_KO[l.status], fmtMoney(l.orderAmount, dec), fmtMoney(l.expected, dec), fmtMoney(l.settled, dec),
+        fmtMoney(l.diff, dec), l.rows, l.cost === null ? '' : fmtMoney(l.cost, dec)].map(csvCell).join(','));
+    }
+    return out.join('\r\n');
+  }
+
+  /** 마켓 문의에 붙여 넣을 글. 단정하지 않고 "확인 요청"으로 씁니다. */
+  function inquiryText(result, opts) {
+    const o = Object.assign({ max: 30 }, opts), dec = result.summary.decimals;
+    const iss = result.lines.filter(l => ISSUE.has(l.status));
+    if (!iss.length) return '확인이 필요한 건이 없습니다.';
+    const t = ['정산 내역 확인을 요청드립니다. 아래 주문은 제 주문 내역과 정산 내역을 대조했을 때 차이가 있어 사유를 알고 싶습니다.', ''];
+    for (const l of iss.slice(0, o.max)) {
+      t.push(`- 주문번호 ${l.id}: ${STATUS_KO[l.status]} · 예상 ${fmtMoney(l.expected, dec)} / 실제 ${fmtMoney(l.settled, dec)} (차이 ${fmtMoney(l.diff, dec)})`);
+    }
+    if (iss.length > o.max) t.push(`… 외 ${iss.length - o.max}건`);
+    t.push('', `※ 예상 정산액은 제가 가정한 차감률 ${fmtBp(result.summary.feeBp)} 기준이며, 쿠폰 분담·정산 주기·반품 시점에 따라 달라질 수 있습니다.`);
+    return t.join('\n');
+  }
+
+  /** 열 이름 추측: headers 배열과 [정규식...] 힌트 → 열 번호 또는 -1 (가장 앞에 오는 일치) */
+  function guessColumn(headers, hints) {
+    for (const re of hints) {
+      const i = headers.findIndex(h => re.test(clean(h)));
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+
+  const HINTS = {
+    orderId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i],
+    orderAmount: [/^(총\s*)?결제\s*금액$/, /결제\s*금액/, /주문\s*금액/, /판매\s*금액/, /상품\s*주문\s*금액/, /(order )?(total|amount)/i],
+    cost: [/원가/, /매입가/, /cost/i],
+    status: [/주문\s*상태/, /클레임/, /상태/, /status/i],
+    settleId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i],
+    settleAmount: [/정산\s*(예정\s*)?금액/, /정산\s*액/, /입금\s*(예정\s*)?금액/, /payout|net|settle/i],
+  };
+
+  return { reconcile, parseMoney, parseBp, roundDiv, expectedSettle, fmtMoney, fmtBp, toCsv, inquiryText, guessColumn, HINTS, STATUS_KO, ISSUE, csvCell };
+});
+
+</script>
+<script>
+/**
+ * 표 읽기 도우미 — CSV 바이트 해석(UTF-8/BOM/EUC-KR) · 따옴표 CSV 파서 · 머리글 줄 찾기 · 열 연결 → 엔진 입력.
+ * 브라우저와 Node가 같이 씁니다. 파일을 어디로도 보내지 않습니다.
+ * (xlsx 읽기는 브라우저 앱(app.html)에서 fflate로 처리)
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine.cjs'));
+  else root.MarginfoldTabular = factory(root.MarginfoldEngine);
+})(typeof self !== 'undefined' ? self : this, function (E) {
+  'use strict';
+
+  function decodeCsvBytes(buf) {
+    const bytes = new Uint8Array(buf);
+    if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return new TextDecoder('utf-8').decode(bytes.subarray(3));
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { return new TextDecoder('euc-kr').decode(bytes); }
+  }
+
+  function parseCsvText(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\r') { if (text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell.length || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(c => String(c ?? '').trim() !== ''));
+  }
+
+  /** 앞 10줄 중 힌트에 가장 많이 맞는 줄을 머리글로 본다(맨 위 제목·안내 줄 건너뛰기). */
+  function detectHeaderRow(rows, hintLists) {
+    let best = 0, bestHits = -1;
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const hits = hintLists.filter(h => E.guessColumn(rows[i] || [], h) >= 0).length;
+      if (hits > bestHits) { best = i; bestHits = hits; }
+    }
+    return best;
+  }
+
+  const ORDER_KEYS = ['orderId', 'orderAmount', 'cost', 'status'];
+  const SETTLE_KEYS = ['settleId', 'settleAmount'];
+
+  function guessMap(headers, keys) {
+    const m = {}; for (const k of keys) m[k] = E.guessColumn(headers, E.HINTS[k]); return m;
+  }
+
+  /**
+   * 표 + 열 연결 → 엔진 입력 줄. 연결한 열만 꺼내므로 이름·주소·연락처 칸은 엔진까지 가지 않습니다.
+   * map 값은 열 번호(없으면 -1). 필수 열이 -1이면 throw.
+   */
+  function toOrderRows(rows, headerRow, map) {
+    if (map.orderId < 0 || map.orderAmount < 0) throw Error('주문 파일: 주문번호·결제금액 열을 연결하세요.');
+    return rows.slice(headerRow + 1).map(r => [r[map.orderId] ?? '', r[map.orderAmount] ?? '', map.cost >= 0 ? (r[map.cost] ?? '') : '', map.status >= 0 ? (r[map.status] ?? '') : ''])
+      .filter(r => r.some(c => String(c).trim() !== ''));
+  }
+  function toSettleRows(rows, headerRow, map) {
+    if (map.settleId < 0 || map.settleAmount < 0) throw Error('정산 파일: 주문번호·정산금액 열을 연결하세요.');
+    return rows.slice(headerRow + 1).map(r => [r[map.settleId] ?? '', r[map.settleAmount] ?? ''])
+      .filter(r => r.some(c => String(c).trim() !== ''));
+  }
+
+  return { decodeCsvBytes, parseCsvText, detectHeaderRow, guessMap, toOrderRows, toSettleRows, ORDER_KEYS, SETTLE_KEYS };
+});
+
+</script>
+<script>
+'use strict';
+const E = MarginfoldEngine, T = MarginfoldTabular;
+const SAMPLE = {orders: "﻿주문번호,상품명,주문상태,결제금액,원가,수취인\r\nS2026120001,가상 머그컵,배송완료,31000,17900,가상수취인\r\nS2026120002,가상 에코백,배송완료,65000,37800,가상수취인\r\nS2026120003,가상 텀블러,배송완료,14000,7900,가상수취인\r\nS2026120004,가상 노트,배송완료,42000,15300,가상수취인\r\nS2026120005,가상 케이블,배송완료,16000,9500,가상수취인\r\nS2026120006,가상 파우치,배송완료,97000,46800,가상수취인\r\nS2026120007,가상 면 티셔츠,배송완료,50000,24300,가상수취인\r\nS2026120008,가상 머그컵,배송완료,64000,34800,가상수취인\r\nS2026120009,가상 에코백,배송완료,80000,36400,가상수취인\r\nS2026120010,가상 텀블러,배송완료,52000,29300,가상수취인\r\nS2026120011,가상 노트,배송완료,42000,19800,가상수취인\r\nS2026120012,가상 케이블,배송완료,18000,9700,가상수취인\r\nS2026120013,가상 파우치,배송완료,85000,37400,가상수취인\r\nS2026120014,가상 면 티셔츠,배송완료,26000,15500,가상수취인\r\nS2026120015,가상 머그컵,배송완료,20000,9300,가상수취인\r\nS2026120016,가상 에코백,배송완료,51000,19200,가상수취인\r\nS2026120017,가상 텀블러,배송완료,20000,10100,가상수취인\r\nS2026120018,가상 노트,배송완료,79000,29300,가상수취인\r\nS2026120019,가상 케이블,배송완료,64000,37200,가상수취인\r\nS2026120020,가상 파우치,배송완료,33000,16400,가상수취인\r\nS2026120021,가상 면 티셔츠,배송완료,41000,17600,가상수취인\r\nS2026120022,가상 머그컵,배송완료,56000,29600,가상수취인\r\nS2026120023,가상 에코백,배송완료,37000,14400,가상수취인\r\nS2026120024,가상 텀블러,배송완료,88000,44600,가상수취인\r\nS2026120025,가상 노트,배송완료,44000,26400,가상수취인\r\nS2026120026,가상 케이블,배송완료,53000,20900,가상수취인\r\nS2026120027,가상 파우치,배송완료,32000,18600,가상수취인\r\nS2026120028,가상 면 티셔츠,배송완료,62000,29300,가상수취인\r\nS2026120029,가상 머그컵,취소완료,25000,11500,가상수취인\r\nS2026120030,가상 에코백,배송완료,26000,9100,가상수취인\r\nS2026120031,가상 텀블러,반품완료,72000,38900,가상수취인\r\nS2026120032,가상 노트,배송완료,23000,11200,가상수취인\r\nS2026120033,가상 케이블,배송완료,76000,43400,가상수취인\r\nS2026120034,가상 파우치,배송완료,43000,19400,가상수취인\r\nS2026120035,가상 면 티셔츠,배송완료,67000,37300,가상수취인\r\nS2026120036,가상 머그컵,배송완료,55000,25900,가상수취인\r\nS2026120037,가상 에코백,배송완료,80000,47100,가상수취인\r\nS2026120038,가상 텀블러,배송완료,39000,22300,가상수취인\r\nS2026120039,가상 노트,배송완료,28000,11700,가상수취인\r\nS2026120040,가상 케이블,배송완료,95000,50200,가상수취인\r\nS2026120041,가상 파우치,배송완료,28000,10200,가상수취인\r\nS2026120042,가상 면 티셔츠,배송완료,36000,20000,가상수취인\r\nS2026120043,가상 머그컵,배송완료,78000,31400,가상수취인\r\nS2026120044,가상 에코백,배송완료,55000,29700,가상수취인\r\nS2026120045,가상 텀블러,배송완료,47000,20300,가상수취인\r\nS2026120046,가상 노트,배송완료,41000,16500,가상수취인\r\nS2026120047,가상 케이블,배송완료,88000,35300,가상수취인\r\nS2026120048,가상 파우치,배송완료,71000,37300,가상수취인\r\nS2026120049,가상 면 티셔츠,배송완료,49000,20400,가상수취인\r\nS2026120050,가상 머그컵,배송완료,57000,24700,가상수취인\r\nS2026120051,가상 에코백,배송완료,19000,8500,가상수취인\r\nS2026120052,가상 텀블러,배송완료,51000,27400,가상수취인\r\nS2026120053,가상 노트,배송완료,87000,47300,가상수취인\r\nS2026120054,가상 케이블,배송완료,30000,15600,가상수취인\r\nS2026120055,가상 파우치,배송완료,62000,22900,가상수취인\r\nS2026120056,가상 면 티셔츠,배송완료,76000,42200,가상수취인\r\nS2026120057,가상 머그컵,배송완료,60000,33800,가상수취인\r\nS2026120058,가상 에코백,취소완료,15000,8100,가상수취인\r\nS2026120059,가상 텀블러,배송완료,49000,29300,가상수취인\r\nS2026120060,가상 노트,배송완료,92000,36700,가상수취인\r\nS2026120061,가상 케이블,배송완료,35000,19700,가상수취인\r\nS2026120062,가상 파우치,반품완료,83000,49500,가상수취인\r\nS2026120063,가상 면 티셔츠,배송완료,95000,33900,가상수취인\r\nS2026120064,가상 머그컵,배송완료,89000,36500,가상수취인\r\nS2026120065,가상 에코백,배송완료,98000,40200,가상수취인\r\nS2026120066,가상 텀블러,배송완료,93000,51900,가상수취인\r\nS2026120067,가상 노트,배송완료,68000,33400,가상수취인\r\nS2026120068,가상 케이블,배송완료,43000,17000,가상수취인\r\nS2026120069,가상 파우치,배송완료,12000,4200,가상수취인\r\nS2026120070,가상 면 티셔츠,배송완료,22000,11900,가상수취인\r\nS2026120071,가상 머그컵,배송완료,17000,7500,가상수취인\r\nS2026120072,가상 에코백,배송완료,54000,32300,가상수취인\r\nS2026120073,가상 텀블러,배송완료,27000,13200,가상수취인\r\nS2026120074,가상 노트,배송완료,55000,24900,가상수취인\r\nS2026120075,가상 케이블,배송완료,58000,21100,가상수취인\r\nS2026120076,가상 파우치,배송완료,70000,28600,가상수취인\r\nS2026120077,가상 면 티셔츠,배송완료,49000,19400,가상수취인\r\nS2026120078,가상 머그컵,배송완료,77000,41400,가상수취인\r\nS2026120079,가상 에코백,배송완료,48000,18200,가상수취인\r\nS2026120080,가상 텀블러,배송완료,92000,34200,가상수취인\r\nS2026120081,가상 노트,배송완료,62000,24100,가상수취인\r\nS2026120082,가상 케이블,배송완료,86000,38100,가상수취인\r\nS2026120083,가상 파우치,배송완료,67000,31200,가상수취인\r\nS2026120084,가상 면 티셔츠,배송완료,34000,14800,가상수취인\r\nS2026120085,가상 머그컵,배송완료,71000,30200,가상수취인\r\nS2026120086,가상 에코백,배송완료,11000,6000,가상수취인\r\nS2026120087,가상 텀블러,취소완료,60000,30000,가상수취인\r\nS2026120088,가상 노트,배송완료,78000,37700,가상수취인\r\nS2026120089,가상 케이블,배송완료,35000,14000,가상수취인\r\nS2026120090,가상 파우치,배송완료,95000,52100,가상수취인\r\nS2026120091,가상 면 티셔츠,배송완료,12000,5200,가상수취인\r\nS2026120092,가상 머그컵,배송완료,56000,20400,가상수취인\r\nS2026120093,가상 에코백,반품완료,57000,32900,가상수취인\r\nS2026120094,가상 텀블러,배송완료,48000,27800,가상수취인\r\nS2026120095,가상 노트,배송완료,10000,6000,가상수취인\r\nS2026120096,가상 케이블,배송완료,32000,14600,가상수취인\r\nS2026120097,가상 파우치,배송완료,94000,38700,가상수취인\r\nS2026120098,가상 면 티셔츠,배송완료,22000,12900,가상수취인\r\nS2026120099,가상 머그컵,배송완료,22000,9500,가상수취인\r\nS2026120100,가상 에코백,배송완료,12000,5800,가상수취인\r\nS2026120101,가상 텀블러,배송완료,26000,13500,가상수취인\r\nS2026120102,가상 노트,배송완료,93000,42700,가상수취인\r\nS2026120103,가상 케이블,배송완료,15000,8500,가상수취인\r\nS2026120104,가상 파우치,배송완료,50000,17700,가상수취인\r\nS2026120105,가상 면 티셔츠,배송완료,56000,30000,가상수취인\r\nS2026120106,가상 머그컵,배송완료,36000,16200,가상수취인\r\nS2026120107,가상 에코백,배송완료,61000,34500,가상수취인\r\nS2026120108,가상 텀블러,배송완료,97000,49000,가상수취인\r\nS2026120109,가상 노트,배송완료,19000,6700,가상수취인\r\nS2026120110,가상 케이블,배송완료,27000,15800,가상수취인\r\nS2026120111,가상 파우치,배송완료,62000,34300,가상수취인\r\nS2026120112,가상 면 티셔츠,배송완료,72000,38400,가상수취인\r\nS2026120113,가상 머그컵,배송완료,24000,12300,가상수취인\r\nS2026120114,가상 에코백,배송완료,30000,10900,가상수취인\r\nS2026120115,가상 텀블러,배송완료,91000,44500,가상수취인\r\nS2026120116,가상 노트,취소완료,43000,24400,가상수취인\r\nS2026120117,가상 케이블,배송완료,84000,41300,가상수취인\r\nS2026120118,가상 파우치,배송완료,10000,4500,가상수취인\r\nS2026120119,가상 면 티셔츠,배송완료,84000,48500,가상수취인\r\nS2026120120,가상 머그컵,배송완료,80000,33700,가상수취인\r\n", settle: "﻿주문번호,정산예정금액,정산일\r\nS2026120001,29202,2026-12-11\r\nS2026120002,61230,2026-12-12\r\nS2026120003,13188,2026-12-13\r\nS2026120004,39564,2026-12-14\r\nS2026120005,15072,2026-12-15\r\nS2026120006,91374,2026-12-16\r\nS2026120007,47100,2026-12-17\r\nS2026120008,60288,2026-12-18\r\nS2026120009,75360,2026-12-10\r\nS2026120010,48984,2026-12-11\r\nS2026120011,39564,2026-12-12\r\nS2026120012,16956,2026-12-13\r\nS2026120013,77170,2026-12-14\r\nS2026120014,24492,2026-12-15\r\nS2026120015,18840,2026-12-16\r\nS2026120016,48042,2026-12-17\r\nS2026120018,74418,2026-12-10\r\nS2026120019,60288,2026-12-11\r\nS2026120019,60288,2026-12-11\r\nS2026120020,31086,2026-12-12\r\nS2026120021,38622,2026-12-13\r\nS2026120022,52752,2026-12-14\r\nS2026120023,17427,2026-12-15\r\nS2026120023,17427,2026-12-15\r\nS2026120024,82896,2026-12-16\r\nS2026120025,41448,2026-12-17\r\nS2026120026,47226,2026-12-18\r\nS2026120027,30144,2026-12-10\r\nS2026120028,58404,2026-12-11\r\nS2026120030,24492,2026-12-13\r\nS2026120031,67824,2026-12-14\r\nS2026120032,21666,2026-12-15\r\nS2026120033,71592,2026-12-16\r\nS2026120035,63114,2026-12-18\r\nS2026120036,51810,2026-12-10\r\nS2026120037,75360,2026-12-11\r\nS2026120038,36738,2026-12-12\r\nS2026120038,36738,2026-12-12\r\nS2026120039,23376,2026-12-13\r\nS2026120040,89490,2026-12-14\r\nS2026120041,26376,2026-12-15\r\nS2026120042,33912,2026-12-16\r\nS2026120043,73476,2026-12-17\r\nS2026120044,51810,2026-12-18\r\nS2026120045,44274,2026-12-10\r\nS2026120046,19311,2026-12-11\r\nS2026120046,19311,2026-12-11\r\nS2026120047,82896,2026-12-12\r\nS2026120048,66882,2026-12-13\r\nS2026120049,46158,2026-12-14\r\nS2026120050,53694,2026-12-15\r\nS2026120052,45242,2026-12-17\r\nS2026120053,81954,2026-12-18\r\nS2026120054,28260,2026-12-10\r\nS2026120055,58404,2026-12-11\r\nS2026120056,71592,2026-12-12\r\nS2026120057,56520,2026-12-13\r\nS2026120057,56520,2026-12-13\r\nS2026120059,46158,2026-12-15\r\nS2026120060,86664,2026-12-16\r\nS2026120061,32970,2026-12-17\r\nS2026120062,78186,2026-12-18\r\nS2026120063,89490,2026-12-10\r\nS2026120064,83838,2026-12-11\r\nS2026120065,89716,2026-12-12\r\nS2026120066,87606,2026-12-13\r\nS2026120067,64056,2026-12-14\r\nS2026120069,5652,2026-12-16\r\nS2026120069,5652,2026-12-16\r\nS2026120070,20724,2026-12-17\r\nS2026120071,16014,2026-12-18\r\nS2026120072,50868,2026-12-10\r\nS2026120073,25434,2026-12-11\r\nS2026120074,51810,2026-12-12\r\nS2026120075,54636,2026-12-13\r\nS2026120076,65940,2026-12-14\r\nS2026120076,65940,2026-12-14\r\nS2026120077,46158,2026-12-15\r\nS2026120078,69634,2026-12-16\r\nS2026120079,45216,2026-12-17\r\nS2026120080,86664,2026-12-18\r\nS2026120081,58404,2026-12-10\r\nS2026120082,81012,2026-12-11\r\nS2026120083,63114,2026-12-12\r\nS2026120084,32028,2026-12-13\r\nS2026120086,10362,2026-12-15\r\nS2026120088,73476,2026-12-17\r\nS2026120089,32970,2026-12-18\r\nS2026120090,89490,2026-12-10\r\nS2026120091,8604,2026-12-11\r\nS2026120092,26376,2026-12-12\r\nS2026120092,26376,2026-12-12\r\nS2026120093,53694,2026-12-13\r\nS2026120094,45216,2026-12-14\r\nS2026120095,9420,2026-12-15\r\nS2026120095,9420,2026-12-15\r\nS2026120096,30144,2026-12-16\r\nS2026120097,88548,2026-12-17\r\nS2026120098,20724,2026-12-18\r\nS2026120099,20724,2026-12-10\r\nS2026120100,11304,2026-12-11\r\nS2026120101,24492,2026-12-12\r\nS2026120103,14130,2026-12-14\r\nS2026120104,44100,2026-12-15\r\nS2026120105,52752,2026-12-16\r\nS2026120106,33912,2026-12-17\r\nS2026120107,57462,2026-12-18\r\nS2026120108,91374,2026-12-10\r\nS2026120109,17898,2026-12-11\r\nS2026120110,25434,2026-12-12\r\nS2026120111,58404,2026-12-13\r\nS2026120112,67824,2026-12-14\r\nS2026120113,22608,2026-12-15\r\nS2026120114,28260,2026-12-16\r\nS2026120114,28260,2026-12-16\r\nS2026120115,42861,2026-12-17\r\nS2026120115,42861,2026-12-17\r\nS2026120117,76328,2026-12-10\r\nS2026120118,9420,2026-12-11\r\nS2026120120,75360,2026-12-13\r\nS2026129001,15000,2026-12-18\r\nS2026129002,42300,2026-12-18\r\n"};
+const $ = id => document.getElementById(id);
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const c of kids) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return n;
+}
+
+// ───── xlsx 읽기 (Orderfold 와 같은 방식: 필요한 XML 만 풀고 크기 한도, DOCTYPE 거부) ─────
+async function readXlsx(file) {
+  if (file.size > 12000000) throw Error('12MB 이하 파일만 지원합니다.');
+  let size = 0;
+  const files = fflate.unzipSync(new Uint8Array(await file.arrayBuffer()), {filter: e => {
+    if (!/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/sheet\d+\.xml)$/.test(e.name)) return false;
+    if ((size += e.originalSize) > 35000000) throw Error('압축 해제 용량 초과');
+    return true;
+  }});
+  const dec = new TextDecoder();
+  const xml = path => {
+    if (!files[path]) throw Error('통합문서 형식을 확인하세요.');
+    const s = dec.decode(files[path]);
+    if (s.includes('<!DOCTYPE')) throw Error('지원하지 않는 XML');
+    const d = new DOMParser().parseFromString(s, 'application/xml');
+    if (d.querySelector('parsererror')) throw Error('손상된 XML');
+    return d;
+  };
+  const all = (n, t) => Array.from(n.getElementsByTagNameNS('*', t));
+  const strings = files['xl/sharedStrings.xml'] ? all(xml('xl/sharedStrings.xml'), 'si').map(x => all(x, 't').map(n => n.textContent).join('')) : [];
+  const rel = all(xml('xl/_rels/workbook.xml.rels'), 'Relationship');
+  return all(xml('xl/workbook.xml'), 'sheet').map(sh => {
+    const target = rel.find(x => x.getAttribute('Id') === sh.getAttribute('r:id'))?.getAttribute('Target') || '';
+    const doc = xml(target.startsWith('/') ? target.slice(1) : 'xl/' + target), rows = [];
+    for (const row of all(doc, 'row')) {
+      const i = Number(row.getAttribute('r')) - 1;
+      if (i < 0 || i > 200000) throw Error('시트 행 한도 초과');
+      const a = [];
+      for (const c of all(row, 'c')) {
+        const col = c.getAttribute('r').match(/^[A-Z]+/)[0].split('').reduce((n, l) => 26 * n + l.charCodeAt(0) - 64, 0) - 1;
+        if (col > 511) throw Error('열 한도 512개 초과');
+        let v = all(c, 'v')[0]?.textContent || '', type = c.getAttribute('t');
+        if (type === 's') v = strings[+v] ?? '';
+        else if (type === 'inlineStr') v = all(c, 't').map(x => x.textContent).join('');
+        else if (type === 'e') v = '';
+        else if (/\.\d{7,}/.test(v) && !/e/i.test(v)) v = String(Number(Number(v).toFixed(6))); // 84779.99999999999 같은 부동소수 잡음 정리
+        a[col] = v;
+      }
+      if (a.some(Boolean)) rows[i] = a;
+    }
+    return {name: sh.getAttribute('name'), rows: rows.filter(r => r && r.some(c => String(c ?? '').trim() !== ''))};
+  }).filter(s => s.rows.length);
+}
+
+// ───── 파일 슬롯 ─────
+const SLOTS = {
+  orders: {title: '주문 파일', desc: '주문번호 · 결제금액 (원가·주문상태는 선택)', keys: T.ORDER_KEYS, hints: [E.HINTS.orderId, E.HINTS.orderAmount, E.HINTS.status],
+    fields: [['orderId', '주문번호 *', true], ['orderAmount', '결제금액 *', true], ['cost', '원가 (선택)', false], ['status', '주문상태 (선택: 취소·반품·환불 글자가 있으면 제외)', false]]},
+  settle: {title: '정산 파일', desc: '주문번호 · 정산금액 (환불·차감은 음수)', keys: T.SETTLE_KEYS, hints: [E.HINTS.settleId, E.HINTS.settleAmount],
+    fields: [['settleId', '주문번호 *', true], ['settleAmount', '정산금액 *', true]]},
+};
+const state = {orders: null, settle: null};
+
+function headerLabel(rows, h, i) { const t = String(rows[h]?.[i] ?? '').trim(); return t ? t : `(열 ${i + 1})`; }
+
+function slotView(kind) {
+  const S = SLOTS[kind], box = $('box-' + kind), st = state[kind];
+  box.replaceChildren();
+  const input = el('input', {type: 'file', accept: '.csv,.xlsx', class: 'hidden', id: 'f-' + kind, 'aria-label': S.title});
+  input.addEventListener('change', () => input.files[0] && loadFile(kind, input.files[0]));
+  const drop = el('div', {class: 'drop'}, el('strong', {text: S.title}), el('div', {text: S.desc}), el('div', {class: 'hint', text: '파일을 끌어다 놓거나 눌러서 선택'}));
+  drop.tabIndex = 0; drop.setAttribute('role', 'button');
+  drop.addEventListener('click', () => input.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) loadFile(kind, e.dataTransfer.files[0]); });
+  box.append(input, drop);
+  if (!st) return;
+  box.append(el('div', {class: 'fname', text: `✔ ${st.name} · ${st.sheets[st.sheet].rows.length}줄`}));
+  const sheet = st.sheets[st.sheet], map = el('div', {class: 'map'});
+  if (st.sheets.length > 1) {
+    const sel = el('select', {'aria-label': '시트'}); st.sheets.forEach((s, i) => sel.append(el('option', {value: i, text: s.name})));
+    sel.value = st.sheet; sel.addEventListener('change', () => { st.sheet = +sel.value; autoMap(kind); slotView(kind); update(); });
+    map.append(el('div', {}, el('label', {text: '시트'}), sel));
+  }
+  const hr = el('input', {type: 'number', min: 1, max: Math.min(sheet.rows.length, 30), value: st.header + 1, 'aria-label': '머리글 줄 번호'});
+  hr.addEventListener('change', () => { st.header = Math.max(0, Math.min(sheet.rows.length - 1, (+hr.value || 1) - 1)); st.map = T.guessMap(sheet.rows[st.header] || [], S.keys); slotView(kind); update(); });
+  map.append(el('div', {}, el('label', {text: '머리글 줄 번호'}), hr));
+  const width = Math.max(...sheet.rows.slice(st.header, st.header + 1).map(r => r.length), 0);
+  for (const [key, label, req] of S.fields) {
+    const sel = el('select', {'aria-label': label});
+    if (!req) sel.append(el('option', {value: -1, text: '(사용 안 함)'}));
+    else sel.append(el('option', {value: -1, text: '— 선택하세요 —'}));
+    for (let i = 0; i < width; i++) sel.append(el('option', {value: i, text: headerLabel(sheet.rows, st.header, i)}));
+    sel.value = st.map[key]; sel.addEventListener('change', () => { st.map[key] = +sel.value; update(); });
+    map.append(el('div', {}, el('label', {text: label}), sel));
+  }
+  box.append(map, el('div', {class: 'hint', text: '연결하지 않은 열(이름·주소·연락처 등)은 계산에 쓰이지 않습니다.'}));
+}
+
+function autoMap(kind) {
+  const st = state[kind], rows = st.sheets[st.sheet].rows;
+  st.header = T.detectHeaderRow(rows, SLOTS[kind].hints);
+  st.map = T.guessMap(rows[st.header] || [], SLOTS[kind].keys);
+}
+
+async function loadFile(kind, file) {
+  $('runmsg').replaceChildren();
+  try {
+    const lower = file.name.toLowerCase();
+    let sheets;
+    if (lower.endsWith('.csv')) {
+      if (file.size > 20000000) throw Error('20MB 이하 파일만 지원합니다.');
+      sheets = [{name: file.name, rows: T.parseCsvText(T.decodeCsvBytes(await file.arrayBuffer()))}];
+    } else if (lower.endsWith('.xlsx')) sheets = await readXlsx(file);
+    else throw Error('.csv 또는 .xlsx 파일만 지원합니다.');
+    sheets = sheets.filter(s => s.rows.length);
+    if (!sheets.length) throw Error('데이터가 있는 시트를 찾지 못했습니다.');
+    setSlot(kind, file.name, sheets);
+  } catch (e) { msg('err', `${SLOTS[kind].title} 오류: ${e.message}`); }
+}
+function setSlot(kind, name, sheets) { state[kind] = {name, sheets, sheet: 0, header: 0, map: {}}; autoMap(kind); slotView(kind); update(); }
+function msg(cls, text) { $('runmsg').replaceChildren(el('div', {class: 'msg ' + cls, text})); }
+
+function config() { return {feeRatePct: $('fee').value, tolerance: $('tol').value, decimals: $('dec').value, adSpend: $('ad').value}; }
+function mapOk(kind) { const st = state[kind]; return !!st && SLOTS[kind].fields.filter(f => f[2]).every(f => st.map[f[0]] >= 0); }
+function update() {
+  const feeOk = E.parseBp($('fee').value) !== null;
+  $('run').disabled = !(feeOk && mapOk('orders') && mapOk('settle'));
+  $('runhint').textContent = $('run').disabled ? (feeOk ? '두 파일의 필수 열(*)을 연결하세요.' : '예상 차감률(%)을 먼저 넣으세요. 예: 5.8') : '준비됐습니다.';
+}
+
+// ───── 결과 ─────
+let RESULT = null, VIEW = 'issues';
+const TABS = [['issues', '확인할 건'], ['diff', '금액 차이'], ['missing', '정산 없음'], ['duplicate', '중복 의심'], ['orphan', '주문에 없는 정산'], ['canceled_paid', '취소인데 정산됨'], ['ok', '정상'], ['all', '전체']];
+const inView = (l, v) => v === 'all' || (v === 'issues' ? E.ISSUE.has(l.status) : v === 'ok' ? (l.status === 'ok' || l.status === 'split') : l.status === v);
+
+function run() {
+  $('runmsg').replaceChildren(); $('copied').textContent = '';
+  try {
+    const o = state.orders, s = state.settle;
+    const orders = T.toOrderRows(o.sheets[o.sheet].rows, o.header, o.map);
+    const settlements = T.toSettleRows(s.sheets[s.sheet].rows, s.header, s.map);
+    RESULT = E.reconcile({orders, settlements, config: config()});
+    if (!RESULT.ok) return msg('err', '설정 오류: ' + RESULT.issues.map(i => i.msg).join(' / '));
+    VIEW = 'issues'; render();
+    if (RESULT.issues.length) msg('warn', `해석하지 못해 건너뛴 줄이 ${RESULT.issues.length}줄 있습니다(예: ${RESULT.issues.slice(0, 3).map(i => `${i.table === 'orders' ? '주문' : '정산'} ${i.i + 1}번째 줄`).join(', ')}). 이 줄은 합계에 들어가지 않았습니다.`);
+  } catch (e) { msg('err', e.message); }
+}
+
+function render() {
+  const r = RESULT, s = r.summary, d = s.decimals, f = v => E.fmtMoney(v, d);
+  $('result').classList.remove('hidden');
+  const stat = (k, v, sub, cls) => el('div', {class: 'stat ' + (cls || '')}, el('div', {class: 'k', text: k}), el('div', {class: 'v', text: v}), el('div', {class: 's', text: sub || ''}));
+  const lack = s.diffBy.diff + s.diffBy.missing; // 덜 받았거나 못 받은 쪽(음수)
+  $('stats').replaceChildren(
+    stat('확인할 건', `${s.issueCount}건`, `주문 ${s.orderIds}개 중`, s.issueCount ? 'bad' : 'good'),
+    stat('금액 차이 + 정산 없음 합계', f(lack), '실제 − 예상 (음수 = 덜 받음)', lack < 0 ? 'bad' : ''),
+    stat('중복 의심 합계', f(s.diffBy.duplicate), '같은 금액이 두 번 이상 정산된 주문의 초과분'),
+    stat('주문 파일에 없는 정산', f(s.orphanSettled), `${s.count.orphan}건`),
+    stat('실제 평균 차감률', E.fmtBp(s.effectiveFeeBp), `가정 ${E.fmtBp(s.feeBp)} · 정상+차이 주문 기준`),
+    stat('순마진 (원가 입력분)', s.margin.ordersWithCost ? f(s.margin.netProfit) : '-', s.margin.ordersWithCost ? `마진율 ${E.fmtBp(s.margin.marginBp)} · 원가 있는 ${s.margin.ordersWithCost}건` + (s.margin.ordersWithoutCost ? ` (원가 없는 ${s.margin.ordersWithoutCost}건 제외)` : '') : '원가 열을 연결하면 계산됩니다'),
+  );
+  const n = v => r.lines.filter(l => inView(l, v)).length;
+  $('tabs').replaceChildren(...TABS.map(([v, label]) => {
+    const b = el('button', {class: 'tab', 'aria-pressed': String(v === VIEW)}, label, el('span', {class: 'n', text: n(v)}));
+    b.addEventListener('click', () => { VIEW = v; render(); }); return b;
+  }));
+  const head = ['주문번호', '상태', '결제금액(취소 제외)', '예상 정산액', '실제 정산액', '차이', '정산 줄', '원가'];
+  $('tbl').tHead.replaceChildren(el('tr', {}, ...head.map(h => el('th', {text: h}))));
+  const rows = r.lines.filter(l => inView(l, VIEW)), MAX = 500;
+  $('tbl').tBodies[0].replaceChildren(...rows.slice(0, MAX).map(l => el('tr', {},
+    el('td', {text: l.id}), el('td', {}, el('span', {class: 'tag ' + l.status, text: E.STATUS_KO[l.status]})),
+    el('td', {text: f(l.orderAmount)}), el('td', {text: f(l.expected)}), el('td', {text: f(l.settled)}),
+    el('td', {class: l.diff < 0 ? 'neg' : l.diff > 0 ? 'pos' : '', text: f(l.diff)}), el('td', {text: l.rows}), el('td', {text: l.cost === null ? '' : f(l.cost)}))));
+  $('tnote').textContent = rows.length > MAX ? `화면에는 ${MAX}줄까지만 보입니다. 전체 ${rows.length}줄은 CSV로 받으세요.` : (rows.length ? '' : '이 항목에 해당하는 건이 없습니다.');
+  $('result').scrollIntoView({block: 'nearest'});
+}
+
+function download(name, text) {
+  const a = el('a', {href: URL.createObjectURL(new Blob(['﻿' + text], {type: 'text/csv;charset=utf-8'})), download: name});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+$('run').addEventListener('click', run);
+['fee', 'tol', 'ad'].forEach(id => $(id).addEventListener('input', update));
+$('dl-issues').addEventListener('click', () => RESULT && download('Marginfold_확인할건.csv', E.toCsv(RESULT, {onlyIssues: true})));
+$('dl-all').addEventListener('click', () => RESULT && download('Marginfold_전체.csv', E.toCsv(RESULT)));
+$('copy').addEventListener('click', async () => {
+  if (!RESULT) return;
+  try { await navigator.clipboard.writeText(E.inquiryText(RESULT)); $('copied').textContent = '복사했습니다. (최대 30건)'; }
+  catch { $('copied').textContent = '복사 권한이 없습니다. CSV로 받아 쓰세요.'; }
+});
+$('demo').addEventListener('click', () => {
+  $('fee').value = '5.8'; $('tol').value = '1'; $('dec').value = '0'; $('ad').value = '300000';
+  setSlot('orders', '견본_주문.csv (가상)', [{name: '견본', rows: T.parseCsvText(SAMPLE.orders.replace(/^﻿/, ''))}]);
+  setSlot('settle', '견본_정산.csv (가상)', [{name: '견본', rows: T.parseCsvText(SAMPLE.settle.replace(/^﻿/, ''))}]);
+  run();
+});
+slotView('orders'); slotView('settle'); update();
+window.MarginfoldApp = {state, run, config};
+if (location.hash === '#demo') $('demo').click();
+</script>
+</body>
+</html>

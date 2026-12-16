@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marginfold — 주문 파일과 정산 파일, 10초 만에 맞춰 보기</title>
+<meta name="description" content="마켓 정산서가 내 주문과 맞는지 건별로 대조합니다. 빠진 정산·중복·금액 차이·취소인데 정산된 건을 찾고 순마진까지. 파일은 브라우저 밖으로 나가지 않습니다. MCP·CLI 제공.">
+<style>
+:root{--ink:#17202a;--mut:#5b6672;--line:#e3e8ee;--bg:#f6f8fa;--acc:#0f766e;--acc2:#115e59;--accs:#e6f4f2;--warn:#b45309;--warns:#fff7ed}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);background:#fff;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+.w{max-width:980px;margin:0 auto;padding:0 22px}
+nav{display:flex;align-items:center;gap:18px;height:60px}
+.logo{font-weight:800;font-size:19px}.logo b{color:var(--acc)}
+nav a{color:var(--mut);text-decoration:none;font-size:14px}nav .sp{flex:1}
+.btn{display:inline-block;padding:11px 20px;border-radius:10px;font-weight:700;text-decoration:none;border:1px solid #cbd5df;color:var(--ink);background:#fff}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:var(--acc2)}
+.hero{padding:56px 0 40px;background:linear-gradient(180deg,var(--accs),#fff)}
+.hero h1{font-size:clamp(28px,5vw,44px);line-height:1.25;margin:0 0 14px;letter-spacing:-1px}
+.hero p{font-size:18px;color:var(--mut);max-width:640px;margin:0 0 24px}
+.hero .row{display:flex;gap:12px;flex-wrap:wrap}
+.badge{display:inline-block;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 12px;color:var(--acc2);font-weight:600;margin-bottom:16px}
+section{padding:44px 0}section.alt{background:var(--bg)}
+h2{font-size:26px;margin:0 0 8px;letter-spacing:-.5px}.lead{color:var(--mut);margin:0 0 24px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--mut);font-size:14.5px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#eef2f6;margin-right:4px;font-weight:600}
+.tag.r{background:#fef2f2;color:#b91c1c}.tag.o{background:var(--warns);color:var(--warn)}.tag.g{background:#f0fdf4;color:#166534}
+pre{background:#101820;color:#e6edf3;border-radius:10px;padding:16px;overflow:auto;font-size:13px;line-height:1.55}
+code{font-family:ui-monospace,Menlo,monospace}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:#fff}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--bg)}
+.assume{display:inline-block;background:var(--warns);color:var(--warn);font-weight:700;font-size:12px;padding:3px 10px;border-radius:99px;margin-left:8px;vertical-align:middle}
+.price{font-size:30px;font-weight:800}.small{font-size:13px;color:var(--mut)}
+details{border-bottom:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:700}details p{color:var(--mut);margin:8px 0 0}
+footer{padding:30px 0 50px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="w"><nav><span class="logo">Margin<b>fold</b></span><span class="sp"></span><a href="#how">사용법</a><a href="#agents">AI 에이전트</a><a href="#price">가격(가정)</a><a class="btn pri" href="app.html">작업 화면 열기</a></nav></div>
+
+<header class="hero"><div class="w">
+  <span class="badge">🔒 파일이 이 브라우저 밖으로 나가지 않습니다 · 가입 없음</span>
+  <h1>마켓 정산서가 내 주문과 맞는지,<br>10초 만에 건별로 맞춰 봅니다</h1>
+  <p>주문 파일과 정산 파일을 올리면 <b>빠진 정산, 중복 정산, 금액 차이, 취소했는데 정산된 건</b>을 찾아 주고, 실제 평균 차감률과 순마진까지 계산합니다. 마켓에 보낼 확인 요청문도 만들어 줍니다.</p>
+  <div class="row"><a class="btn pri" href="app.html">지금 해 보기</a><a class="btn" href="app.html#demo">견본 데이터로 보기</a></div>
+</div></header>
+
+<section><div class="w">
+  <h2>이런 경험 있으시죠</h2><p class="lead">판매 화면의 숫자와 통장에 들어온 돈이 다릅니다. 이유를 찾으려면 두 엑셀을 줄 단위로 맞춰 봐야 합니다.</p>
+  <div class="grid">
+    <div class="card"><h3>입금액이 주문 합계보다 적어요</h3><p>수수료·쿠폰 분담·반품 차감이 한 줄로 섞여 들어옵니다. 어느 주문에서 얼마가 빠졌는지 건별로 보여 드립니다.</p></div>
+    <div class="card"><h3>외주를 주자니 개인정보가 걸려요</h3><p>주문 파일에는 이름·주소·연락처가 있습니다. Marginfold는 파일을 서버로 보내지 않고, 연결하지 않은 열은 계산에 쓰지 않습니다.</p></div>
+    <div class="card"><h3>AI에게 붙여 넣으면 숫자가 틀려요</h3><p>수백 줄 대조는 언어 모델이 가장 자주 틀리는 일입니다. 계산은 정수만 쓰는 결정적 엔진이 하고, AI는 결과를 설명만 합니다.</p></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="w">
+  <h2>찾아 주는 것</h2><p class="lead">결과는 "다시 확인할 건"입니다. 미지급 확정이 아닙니다(정산 주기·쿠폰·반품 시점 때문에 다를 수 있음).</p>
+  <div class="grid">
+    <div class="card"><span class="tag r">정산 없음</span><p>주문은 있는데 정산이 없습니다. 아직 정산 전일 수도 있어 금액과 함께 보여 드립니다.</p></div>
+    <div class="card"><span class="tag r">금액 차이</span><p>예상 정산액(주문금액 × (1 − 가정한 차감률))과 실제 정산액이 허용 오차보다 다릅니다.</p></div>
+    <div class="card"><span class="tag o">중복 정산 의심</span><p>같은 금액이 두 번 이상 정산되어, 한 줄만 남기면 예상과 맞는 주문.</p></div>
+    <div class="card"><span class="tag o">주문 파일에 없는 정산</span><p>정산에는 있는데 내 주문 파일에 없는 번호(기간 차이, 다른 채널일 수 있음).</p></div>
+    <div class="card"><span class="tag r">취소인데 정산됨</span><p>취소·반품·환불 상태인데 정산 합계가 0이 아닌 주문.</p></div>
+    <div class="card"><span class="tag g">분할 정산·정상</span><p>여러 줄로 나뉘어도 합계가 맞으면 정상으로 봅니다. 같은 주문번호의 여러 상품 줄은 합산합니다.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="w">
+  <h2>사용법</h2>
+  <div class="grid">
+    <div class="card"><h3>1. 가정값</h3><p>정산서에서 확인한 예상 차감률(%)과 허용 오차를 넣습니다. 마켓 요율을 대신 정해 주지 않아, 마켓이 요율을 바꿔도 틀린 값이 박혀 있지 않습니다.</p></div>
+    <div class="card"><h3>2. 파일 두 개</h3><p>주문 파일과 정산 파일(.csv · .xlsx, UTF-8·EUC-KR 자동 인식). 머리글 줄과 열은 이름으로 추측하고, 안 맞으면 직접 고릅니다.</p></div>
+    <div class="card"><h3>3. 결과</h3><p>상태별로 보고, CSV로 받고, 마켓 문의문을 복사합니다. 원가 열을 연결하면 순마진도 나옵니다.</p></div>
+  </div>
+  <p class="small" style="margin-top:14px">※ 쿠팡·스마트스토어 등 실제 마켓 파일 양식 자동 인식은 <b>아직 실제 파일로 검증하지 않았습니다</b>. 지금은 열 연결을 사람이 확인하는 방식이고, 합성 견본으로만 시험했습니다.</p>
+</div></section>
+
+<section class="alt"><div class="w">
+  <h2>정말 서버가 없나요?</h2>
+  <p class="lead">작업 화면(<code>app.html</code>)은 보안 정책(CSP <code>connect-src 'none'</code>)으로 <b>네트워크 연결 자체를 막아 둡니다.</b> 브라우저 개발자 도구의 네트워크 탭에서 파일을 올려도 요청이 0건인 것을 직접 확인할 수 있고, 같은 파일을 저장해 오프라인으로도 쓸 수 있습니다.</p>
+</div></section>
+
+<section id="agents"><div class="w">
+  <h2>AI 에이전트용 (MCP · CLI)</h2>
+  <p class="lead">Claude · Cursor · Codex 같은 에이전트가 "이번 달 정산 차이 찾아줘"를 숫자 환각 없이 하도록, 같은 엔진을 도구로 열어 둡니다. 의존성 0, 네트워크 0.</p>
+<pre><code>// MCP 설정 (Claude Desktop / Claude Code / Cursor)
+{ "mcpServers": { "marginfold": { "command": "node", "args": ["/path/to/marginfold-mcp.mjs"] } } }
+// 도구: marginfold_reconcile · marginfold_reconcile_files · marginfold_validate
+
+# CLI
+node agent-cli.mjs --orders 주문.csv --settlements 정산.csv --fee 5.8 --format text
+# 종료 코드: 0=차이 없음, 3=확인할 건 있음</code></pre>
+  <p class="small">현재는 로컬 저장소 상태이며 npm·레지스트리에는 게시하지 않았습니다.</p>
+</div></section>
+
+<section id="price" class="alt"><div class="w">
+  <h2>가격 <span class="assume">가정 · 미확정</span></h2>
+  <p class="lead">아래는 시장조사(2026-12-16)를 바탕으로 한 <b>검증 전 가설</b>입니다. 지금 버전은 모든 기능이 열려 있고 결제 연결도 없습니다.</p>
+  <div class="grid">
+    <div class="card"><h3>무료</h3><div class="price">0원</div><p>브라우저에서 대조·요약·상태별 보기. 가입 없음.</p></div>
+    <div class="card"><h3>팩 (가정)</h3><div class="price">$19 <span class="small">1회, 가정</span></div><p>무제한 줄 수·CSV 내보내기·문의문·설정 저장 등 (어디까지 유료로 할지도 가정).</p></div>
+  </div>
+  <p class="small" style="margin-top:18px">가격을 이렇게 가정한 근거(확인일 2026-12-16): 같은 일을 하는 외주가 크몽에서 <b>49,000원~349,000원</b>(<a href="https://kmong.com/gig/809204">링크</a>), Shopify 정산 앱 A2X <b>월 38,910원~</b>(<a href="https://apps.shopify.com/a2x">링크</a>), TrueProfit <b>월 46,961원~</b>(<a href="https://apps.shopify.com/trueprofit">링크</a>, KRW 환산 표시).</p>
+</div></section>
+
+<section><div class="w">
+  <h2>자주 묻는 질문</h2>
+  <details><summary>차감률은 얼마로 넣나요?</summary><p>정산서에서 직접 확인한 값(수수료·결제수수료 등의 합)을 넣으세요. 마켓·카테고리·등급에 따라 다르고 바뀌기도 해서, 이 도구는 기본값을 박아 두지 않았습니다.</p></details>
+  <details><summary>차이가 있으면 마켓이 잘못 정산한 건가요?</summary><p>아닙니다. 쿠폰 분담금, 정산 주기, 반품 시점 때문에 차이가 날 수 있습니다. 확인 요청문은 "사유를 알고 싶다"는 말투로 만들어집니다. 세무·법률 판단이 아닙니다.</p></details>
+  <details><summary>어떤 파일을 지원하나요?</summary><p>.csv(UTF-8, BOM, EUC-KR)와 .xlsx(첫 줄이 제목·안내여도 머리글 줄 자동 탐지). 주문번호는 엑셀에서 숫자로 저장되면 긴 번호가 깨질 수 있으니 텍스트 형식으로 저장하세요.</p></details>
+  <details><summary>개인정보는 어떻게 되나요?</summary><p>파일은 서버로 가지 않습니다. 연결한 열(주문번호·금액·원가·상태)만 계산에 쓰고, 주문번호 칸에 전화·이메일 모양이 있으면 그 줄을 건너뜁니다.</p></details>
+  <details><summary>Orderfold와 무슨 관계인가요?</summary><p>같은 방식(서버 없음·결정적 계산·MCP)의 자매 도구입니다. Orderfold는 주문 → 거래처별 발주서, Marginfold는 주문 → 정산 검산입니다.</p></details>
+</div></section>
+
+<footer><div class="w">Marginfold · 로컬 MVP(미배포) · 계산 엔진은 정수 연산만 쓰며 독립 구현과의 교차 시험을 통과했습니다 · 이 도구는 세무·법률 자문이 아닙니다.</div></footer>
+</body>
+</html>

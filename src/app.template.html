@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 서버 없음의 증거: 이 페이지는 네트워크 연결 자체가 막혀 있습니다(connect-src 'none'). 파일은 이 탭 안에서만 읽힙니다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Marginfold — 주문 × 정산 대조</title>
+<style>
+:root{--ink:#17202a;--mut:#5b6672;--line:#e3e8ee;--bg:#f6f8fa;--card:#fff;--acc:#0f766e;--acc2:#115e59;--accs:#e6f4f2;--warn:#b45309;--warns:#fff7ed;--bad:#b91c1c;--bads:#fef2f2;--ok:#166534;--oks:#f0fdf4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header .wrap{display:flex;align-items:center;gap:14px;height:56px}
+.logo{font-weight:800;font-size:18px;letter-spacing:-.3px}.logo b{color:var(--acc)}
+.pill{font-size:12px;background:var(--accs);color:var(--acc2);padding:3px 10px;border-radius:99px;font-weight:600}
+header a{margin-left:auto;color:var(--mut);font-size:13px;text-decoration:none}
+main{padding:24px 0 60px}
+h2{font-size:16px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.step{display:inline-block;background:var(--acc);color:#fff;border-radius:99px;width:22px;height:22px;text-align:center;line-height:22px;font-size:12px;margin-right:6px}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px;font-weight:600}
+input,select{width:100%;padding:8px 10px;border:1px solid #cbd5df;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hint{font-size:12px;color:var(--mut);margin-top:4px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #cbd5df;background:#fff;padding:8px 14px;color:var(--ink)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.pri:hover:not(:disabled){background:var(--acc2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.drop{border:2px dashed #b8c4d0;border-radius:10px;padding:16px;text-align:center;color:var(--mut);background:#fbfcfd}
+.drop.over{border-color:var(--acc);background:var(--accs)}
+.drop strong{color:var(--ink)}
+.fname{font-size:13px;margin-top:8px;color:var(--ok);word-break:break-all}
+.map{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.msg{padding:10px 12px;border-radius:8px;font-size:13px;margin-top:10px}
+.msg.err{background:var(--bads);color:var(--bad)}.msg.warn{background:var(--warns);color:var(--warn)}.msg.ok{background:var(--oks);color:var(--ok)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.stat .k{font-size:12px;color:var(--mut);font-weight:600}.stat .v{font-size:22px;font-weight:800;margin-top:2px;letter-spacing:-.5px}.stat .s{font-size:12px;color:var(--mut)}
+.stat.bad .v{color:var(--bad)}.stat.good .v{color:var(--ok)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.tab{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:13px}
+.tab[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab .n{opacity:.7;margin-left:4px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:520px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:#f1f5f8;font-weight:700;color:var(--mut)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+td.neg{color:var(--bad);font-weight:600}td.pos{color:var(--warn);font-weight:600}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#eef2f6}
+.tag.diff,.tag.missing,.tag.canceled_paid{background:var(--bads);color:var(--bad)}
+.tag.duplicate,.tag.orphan{background:var(--warns);color:var(--warn)}
+.tag.ok,.tag.split{background:var(--oks);color:var(--ok)}
+.note{font-size:12px;color:var(--mut);margin-top:10px}
+footer{color:var(--mut);font-size:12px;padding:0 0 40px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="logo">Margin<b>fold</b></span><span class="pill">🔒 파일이 이 브라우저 밖으로 나가지 않습니다</span><a href="index.html">소개 페이지</a></div></header>
+<main class="wrap">
+
+<section class="card" aria-labelledby="s1">
+  <h2 id="s1"><span class="step">1</span>가정값 입력</h2>
+  <div class="grid g4">
+    <div><label for="fee">예상 차감률 (%) *</label><input id="fee" inputmode="decimal" placeholder="예: 5.8" autocomplete="off"><div class="hint">마켓이 떼는 비율(수수료+결제수수료 등 합계). <b>정산서에서 확인한 값</b>을 넣으세요. 이 도구는 마켓 요율을 정해 주지 않습니다.</div></div>
+    <div><label for="tol">허용 오차</label><input id="tol" inputmode="numeric" value="1"><div class="hint">이 금액 이하 차이는 "정상"(반올림 차이). 원 단위면 1 = 1원.</div></div>
+    <div><label for="dec">금액 단위</label><select id="dec"><option value="0">원 (소수 없음)</option><option value="2">달러·유로 등 (소수 2자리)</option></select></div>
+    <div><label for="ad">광고비 합계 (선택)</label><input id="ad" inputmode="decimal" placeholder="0"><div class="hint">순마진에서 한 번에 뺍니다.</div></div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="s2">
+  <h2 id="s2"><span class="step">2</span>파일 올리기 <span class="hint" style="font-weight:400">(.csv · .xlsx — UTF-8·EUC-KR 자동 인식)</span></h2>
+  <div class="grid g2">
+    <div id="box-orders"></div>
+    <div id="box-settle"></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="pri" id="run" disabled>대조하기</button>
+    <button id="demo">견본(가상 데이터)으로 해 보기</button>
+    <span class="hint" id="runhint">가정값과 두 파일의 열 연결이 끝나면 켜집니다.</span>
+  </div>
+  <div id="runmsg"></div>
+</section>
+
+<section id="result" class="card hidden" aria-labelledby="s3">
+  <h2 id="s3"><span class="step">3</span>결과</h2>
+  <div class="cards" id="stats"></div>
+  <div class="tabs" id="tabs" role="group" aria-label="상태별 보기"></div>
+  <div class="tw"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <div class="note" id="tnote"></div>
+  <div class="row" style="margin-top:12px">
+    <button id="dl-issues">확인할 건 CSV 받기</button>
+    <button id="dl-all">전체 CSV 받기</button>
+    <button id="copy">마켓 문의문 복사</button>
+    <span class="hint" id="copied"></span>
+  </div>
+  <div class="note">※ 여기 나오는 차이는 "다시 확인할 건"입니다. 미지급·과다 정산의 확정이 아닙니다(정산 주기, 쿠폰 분담, 반품 시점 때문에 달라질 수 있음). 세무·법률 판단이 아닙니다. 예상 정산액은 위에 넣은 차감률 가정 기준입니다.</div>
+</section>
+</main>
+<footer class="wrap">Marginfold · 로컬 MVP · 계산은 정수로만 하고(부동소수점 없음) 시험 코드로 검산합니다 · xlsx 읽기에 fflate(MIT) 포함</footer>
+
+<script>
+/*@@FFLATE@@*/
+</script>
+<script>
+/*@@ENGINE@@*/
+</script>
+<script>
+/*@@TABULAR@@*/
+</script>
+<script>
+'use strict';
+const E = MarginfoldEngine, T = MarginfoldTabular;
+const SAMPLE = {orders: /*@@SAMPLE_ORDERS@@*/'', settle: /*@@SAMPLE_SETTLE@@*/''};
+const $ = id => document.getElementById(id);
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const c of kids) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return n;
+}
+
+// ───── xlsx 읽기 (Orderfold 와 같은 방식: 필요한 XML 만 풀고 크기 한도, DOCTYPE 거부) ─────
+async function readXlsx(file) {
+  if (file.size > 12000000) throw Error('12MB 이하 파일만 지원합니다.');
+  let size = 0;
+  const files = fflate.unzipSync(new Uint8Array(await file.arrayBuffer()), {filter: e => {
+    if (!/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/sheet\d+\.xml)$/.test(e.name)) return false;
+    if ((size += e.originalSize) > 35000000) throw Error('압축 해제 용량 초과');
+    return true;
+  }});
+  const dec = new TextDecoder();
+  const xml = path => {
+    if (!files[path]) throw Error('통합문서 형식을 확인하세요.');
+    const s = dec.decode(files[path]);
+    if (s.includes('<!DOCTYPE')) throw Error('지원하지 않는 XML');
+    const d = new DOMParser().parseFromString(s, 'application/xml');
+    if (d.querySelector('parsererror')) throw Error('손상된 XML');
+    return d;
+  };
+  const all = (n, t) => Array.from(n.getElementsByTagNameNS('*', t));
+  const strings = files['xl/sharedStrings.xml'] ? all(xml('xl/sharedStrings.xml'), 'si').map(x => all(x, 't').map(n => n.textContent).join('')) : [];
+  const rel = all(xml('xl/_rels/workbook.xml.rels'), 'Relationship');
+  return all(xml('xl/workbook.xml'), 'sheet').map(sh => {
+    const target = rel.find(x => x.getAttribute('Id') === sh.getAttribute('r:id'))?.getAttribute('Target') || '';
+    const doc = xml(target.startsWith('/') ? target.slice(1) : 'xl/' + target), rows = [];
+    for (const row of all(doc, 'row')) {
+      const i = Number(row.getAttribute('r')) - 1;
+      if (i < 0 || i > 200000) throw Error('시트 행 한도 초과');
+      const a = [];
+      for (const c of all(row, 'c')) {
+        const col = c.getAttribute('r').match(/^[A-Z]+/)[0].split('').reduce((n, l) => 26 * n + l.charCodeAt(0) - 64, 0) - 1;
+        if (col > 511) throw Error('열 한도 512개 초과');
+        let v = all(c, 'v')[0]?.textContent || '', type = c.getAttribute('t');
+        if (type === 's') v = strings[+v] ?? '';
+        else if (type === 'inlineStr') v = all(c, 't').map(x => x.textContent).join('');
+        else if (type === 'e') v = '';
+        else if (/\.\d{7,}/.test(v) && !/e/i.test(v)) v = String(Number(Number(v).toFixed(6))); // 84779.99999999999 같은 부동소수 잡음 정리
+        a[col] = v;
+      }
+      if (a.some(Boolean)) rows[i] = a;
+    }
+    return {name: sh.getAttribute('name'), rows: rows.filter(r => r && r.some(c => String(c ?? '').trim() !== ''))};
+  }).filter(s => s.rows.length);
+}
+
+// ───── 파일 슬롯 ─────
+const SLOTS = {
+  orders: {title: '주문 파일', desc: '주문번호 · 결제금액 (원가·주문상태는 선택)', keys: T.ORDER_KEYS, hints: [E.HINTS.orderId, E.HINTS.orderAmount, E.HINTS.status],
+    fields: [['orderId', '주문번호 *', true], ['orderAmount', '결제금액 *', true], ['cost', '원가 (선택)', false], ['status', '주문상태 (선택: 취소·반품·환불 글자가 있으면 제외)', false]]},
+  settle: {title: '정산 파일', desc: '주문번호 · 정산금액 (환불·차감은 음수)', keys: T.SETTLE_KEYS, hints: [E.HINTS.settleId, E.HINTS.settleAmount],
+    fields: [['settleId', '주문번호 *', true], ['settleAmount', '정산금액 *', true]]},
+};
+const state = {orders: null, settle: null};
+
+function headerLabel(rows, h, i) { const t = String(rows[h]?.[i] ?? '').trim(); return t ? t : `(열 ${i + 1})`; }
+
+function slotView(kind) {
+  const S = SLOTS[kind], box = $('box-' + kind), st = state[kind];
+  box.replaceChildren();
+  const input = el('input', {type: 'file', accept: '.csv,.xlsx', class: 'hidden', id: 'f-' + kind, 'aria-label': S.title});
+  input.addEventListener('change', () => input.files[0] && loadFile(kind, input.files[0]));
+  const drop = el('div', {class: 'drop'}, el('strong', {text: S.title}), el('div', {text: S.desc}), el('div', {class: 'hint', text: '파일을 끌어다 놓거나 눌러서 선택'}));
+  drop.tabIndex = 0; drop.setAttribute('role', 'button');
+  drop.addEventListener('click', () => input.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) loadFile(kind, e.dataTransfer.files[0]); });
+  box.append(input, drop);
+  if (!st) return;
+  box.append(el('div', {class: 'fname', text: `✔ ${st.name} · ${st.sheets[st.sheet].rows.length}줄`}));
+  const sheet = st.sheets[st.sheet], map = el('div', {class: 'map'});
+  if (st.sheets.length > 1) {
+    const sel = el('select', {'aria-label': '시트'}); st.sheets.forEach((s, i) => sel.append(el('option', {value: i, text: s.name})));
+    sel.value = st.sheet; sel.addEventListener('change', () => { st.sheet = +sel.value; autoMap(kind); slotView(kind); update(); });
+    map.append(el('div', {}, el('label', {text: '시트'}), sel));
+  }
+  const hr = el('input', {type: 'number', min: 1, max: Math.min(sheet.rows.length, 30), value: st.header + 1, 'aria-label': '머리글 줄 번호'});
+  hr.addEventListener('change', () => { st.header = Math.max(0, Math.min(sheet.rows.length - 1, (+hr.value || 1) - 1)); st.map = T.guessMap(sheet.rows[st.header] || [], S.keys); slotView(kind); update(); });
+  map.append(el('div', {}, el('label', {text: '머리글 줄 번호'}), hr));
+  const width = Math.max(...sheet.rows.slice(st.header, st.header + 1).map(r => r.length), 0);
+  for (const [key, label, req] of S.fields) {
+    const sel = el('select', {'aria-label': label});
+    if (!req) sel.append(el('option', {value: -1, text: '(사용 안 함)'}));
+    else sel.append(el('option', {value: -1, text: '— 선택하세요 —'}));
+    for (let i = 0; i < width; i++) sel.append(el('option', {value: i, text: headerLabel(sheet.rows, st.header, i)}));
+    sel.value = st.map[key]; sel.addEventListener('change', () => { st.map[key] = +sel.value; update(); });
+    map.append(el('div', {}, el('label', {text: label}), sel));
+  }
+  box.append(map, el('div', {class: 'hint', text: '연결하지 않은 열(이름·주소·연락처 등)은 계산에 쓰이지 않습니다.'}));
+}
+
+function autoMap(kind) {
+  const st = state[kind], rows = st.sheets[st.sheet].rows;
+  st.header = T.detectHeaderRow(rows, SLOTS[kind].hints);
+  st.map = T.guessMap(rows[st.header] || [], SLOTS[kind].keys);
+}
+
+async function loadFile(kind, file) {
+  $('runmsg').replaceChildren();
+  try {
+    const lower = file.name.toLowerCase();
+    let sheets;
+    if (lower.endsWith('.csv')) {
+      if (file.size > 20000000) throw Error('20MB 이하 파일만 지원합니다.');
+      sheets = [{name: file.name, rows: T.parseCsvText(T.decodeCsvBytes(await file.arrayBuffer()))}];
+    } else if (lower.endsWith('.xlsx')) sheets = await readXlsx(file);
+    else throw Error('.csv 또는 .xlsx 파일만 지원합니다.');
+    sheets = sheets.filter(s => s.rows.length);
+    if (!sheets.length) throw Error('데이터가 있는 시트를 찾지 못했습니다.');
+    setSlot(kind, file.name, sheets);
+  } catch (e) { msg('err', `${SLOTS[kind].title} 오류: ${e.message}`); }
+}
+function setSlot(kind, name, sheets) { state[kind] = {name, sheets, sheet: 0, header: 0, map: {}}; autoMap(kind); slotView(kind); update(); }
+function msg(cls, text) { $('runmsg').replaceChildren(el('div', {class: 'msg ' + cls, text})); }
+
+function config() { return {feeRatePct: $('fee').value, tolerance: $('tol').value, decimals: $('dec').value, adSpend: $('ad').value}; }
+function mapOk(kind) { const st = state[kind]; return !!st && SLOTS[kind].fields.filter(f => f[2]).every(f => st.map[f[0]] >= 0); }
+function update() {
+  const feeOk = E.parseBp($('fee').value) !== null;
+  $('run').disabled = !(feeOk && mapOk('orders') && mapOk('settle'));
+  $('runhint').textContent = $('run').disabled ? (feeOk ? '두 파일의 필수 열(*)을 연결하세요.' : '예상 차감률(%)을 먼저 넣으세요. 예: 5.8') : '준비됐습니다.';
+}
+
+// ───── 결과 ─────
+let RESULT = null, VIEW = 'issues';
+const TABS = [['issues', '확인할 건'], ['diff', '금액 차이'], ['missing', '정산 없음'], ['duplicate', '중복 의심'], ['orphan', '주문에 없는 정산'], ['canceled_paid', '취소인데 정산됨'], ['ok', '정상'], ['all', '전체']];
+const inView = (l, v) => v === 'all' || (v === 'issues' ? E.ISSUE.has(l.status) : v === 'ok' ? (l.status === 'ok' || l.status === 'split') : l.status === v);
+
+function run() {
+  $('runmsg').replaceChildren(); $('copied').textContent = '';
+  try {
+    const o = state.orders, s = state.settle;
+    const orders = T.toOrderRows(o.sheets[o.sheet].rows, o.header, o.map);
+    const settlements = T.toSettleRows(s.sheets[s.sheet].rows, s.header, s.map);
+    RESULT = E.reconcile({orders, settlements, config: config()});
+    if (!RESULT.ok) return msg('err', '설정 오류: ' + RESULT.issues.map(i => i.msg).join(' / '));
+    VIEW = 'issues'; render();
+    if (RESULT.issues.length) msg('warn', `해석하지 못해 건너뛴 줄이 ${RESULT.issues.length}줄 있습니다(예: ${RESULT.issues.slice(0, 3).map(i => `${i.table === 'orders' ? '주문' : '정산'} ${i.i + 1}번째 줄`).join(', ')}). 이 줄은 합계에 들어가지 않았습니다.`);
+  } catch (e) { msg('err', e.message); }
+}
+
+function render() {
+  const r = RESULT, s = r.summary, d = s.decimals, f = v => E.fmtMoney(v, d);
+  $('result').classList.remove('hidden');
+  const stat = (k, v, sub, cls) => el('div', {class: 'stat ' + (cls || '')}, el('div', {class: 'k', text: k}), el('div', {class: 'v', text: v}), el('div', {class: 's', text: sub || ''}));
+  const lack = s.diffBy.diff + s.diffBy.missing; // 덜 받았거나 못 받은 쪽(음수)
+  $('stats').replaceChildren(
+    stat('확인할 건', `${s.issueCount}건`, `주문 ${s.orderIds}개 중`, s.issueCount ? 'bad' : 'good'),
+    stat('금액 차이 + 정산 없음 합계', f(lack), '실제 − 예상 (음수 = 덜 받음)', lack < 0 ? 'bad' : ''),
+    stat('중복 의심 합계', f(s.diffBy.duplicate), '같은 금액이 두 번 이상 정산된 주문의 초과분'),
+    stat('주문 파일에 없는 정산', f(s.orphanSettled), `${s.count.orphan}건`),
+    stat('실제 평균 차감률', E.fmtBp(s.effectiveFeeBp), `가정 ${E.fmtBp(s.feeBp)} · 정상+차이 주문 기준`),
+    stat('순마진 (원가 입력분)', s.margin.ordersWithCost ? f(s.margin.netProfit) : '-', s.margin.ordersWithCost ? `마진율 ${E.fmtBp(s.margin.marginBp)} · 원가 있는 ${s.margin.ordersWithCost}건` + (s.margin.ordersWithoutCost ? ` (원가 없는 ${s.margin.ordersWithoutCost}건 제외)` : '') : '원가 열을 연결하면 계산됩니다'),
+  );
+  const n = v => r.lines.filter(l => inView(l, v)).length;
+  $('tabs').replaceChildren(...TABS.map(([v, label]) => {
+    const b = el('button', {class: 'tab', 'aria-pressed': String(v === VIEW)}, label, el('span', {class: 'n', text: n(v)}));
+    b.addEventListener('click', () => { VIEW = v; render(); }); return b;
+  }));
+  const head = ['주문번호', '상태', '결제금액(취소 제외)', '예상 정산액', '실제 정산액', '차이', '정산 줄', '원가'];
+  $('tbl').tHead.replaceChildren(el('tr', {}, ...head.map(h => el('th', {text: h}))));
+  const rows = r.lines.filter(l => inView(l, VIEW)), MAX = 500;
+  $('tbl').tBodies[0].replaceChildren(...rows.slice(0, MAX).map(l => el('tr', {},
+    el('td', {text: l.id}), el('td', {}, el('span', {class: 'tag ' + l.status, text: E.STATUS_KO[l.status]})),
+    el('td', {text: f(l.orderAmount)}), el('td', {text: f(l.expected)}), el('td', {text: f(l.settled)}),
+    el('td', {class: l.diff < 0 ? 'neg' : l.diff > 0 ? 'pos' : '', text: f(l.diff)}), el('td', {text: l.rows}), el('td', {text: l.cost === null ? '' : f(l.cost)}))));
+  $('tnote').textContent = rows.length > MAX ? `화면에는 ${MAX}줄까지만 보입니다. 전체 ${rows.length}줄은 CSV로 받으세요.` : (rows.length ? '' : '이 항목에 해당하는 건이 없습니다.');
+  $('result').scrollIntoView({block: 'nearest'});
+}
+
+function download(name, text) {
+  const a = el('a', {href: URL.createObjectURL(new Blob(['﻿' + text], {type: 'text/csv;charset=utf-8'})), download: name});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+$('run').addEventListener('click', run);
+['fee', 'tol', 'ad'].forEach(id => $(id).addEventListener('input', update));
+$('dl-issues').addEventListener('click', () => RESULT && download('Marginfold_확인할건.csv', E.toCsv(RESULT, {onlyIssues: true})));
+$('dl-all').addEventListener('click', () => RESULT && download('Marginfold_전체.csv', E.toCsv(RESULT)));
+$('copy').addEventListener('click', async () => {
+  if (!RESULT) return;
+  try { await navigator.clipboard.writeText(E.inquiryText(RESULT)); $('copied').textContent = '복사했습니다. (최대 30건)'; }
+  catch { $('copied').textContent = '복사 권한이 없습니다. CSV로 받아 쓰세요.'; }
+});
+$('demo').addEventListener('click', () => {
+  $('fee').value = '5.8'; $('tol').value = '1'; $('dec').value = '0'; $('ad').value = '300000';
+  setSlot('orders', '견본_주문.csv (가상)', [{name: '견본', rows: T.parseCsvText(SAMPLE.orders.replace(/^﻿/, ''))}]);
+  setSlot('settle', '견본_정산.csv (가상)', [{name: '견본', rows: T.parseCsvText(SAMPLE.settle.replace(/^﻿/, ''))}]);
+  run();
+});
+slotView('orders'); slotView('settle'); update();
+window.MarginfoldApp = {state, run, config};
+if (location.hash === '#demo') $('demo').click();
+</script>
+</body>
+</html>

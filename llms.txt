@@ -1,0 +1,13 @@
+# Marginfold
+> Deterministic order × marketplace-payout reconciliation for sellers and AI agents. Integer math, zero dependencies, zero network. Finds missing payouts, amount differences, duplicate payouts, payouts without orders, and cancelled-but-paid orders; computes effective fee rate and net margin.
+
+## Tools (MCP: marginfold-mcp.mjs)
+- marginfold_reconcile: orders [id, amount, cost|"", status|""], settlements [id, amount], config {feeRatePct (required, take it from the user's payout statement; never guess), tolerance, decimals "0"|"2", adSpend}
+- marginfold_reconcile_files: same from two local .csv files (columns guessed from headers; check columnMapping)
+- marginfold_validate: format check only
+
+## Rules for agents
+- Do not compute totals yourself; call the tool.
+- Results are "items to re-check", not proof of underpayment (payout timing, coupon sharing and returns can explain differences).
+- Never send names, addresses or phone numbers; only id/amount/cost/status columns are needed.
+- All amounts are integers in minor units (KRW: 1 = 1 won).

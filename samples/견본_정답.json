@@ -1,0 +1,14 @@
+{
+ "feeRatePct": "5.8",
+ "tolerance": "1",
+ "심은_건수": {
+  "ok": 86,
+  "diff": 9,
+  "missing": 7,
+  "duplicate": 6,
+  "split": 5,
+  "canceled": 4,
+  "canceled_paid": 3,
+  "orphan": 2
+ }
+}
