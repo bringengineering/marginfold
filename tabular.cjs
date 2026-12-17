@@ -42,7 +42,7 @@
   }
 
   const ORDER_KEYS = ['orderId', 'orderAmount', 'cost', 'status'];
-  const SETTLE_KEYS = ['settleId', 'settleAmount'];
+  const SETTLE_KEYS = ['settleId', 'settleAmount', 'currency', 'presentCurrency'];
 
   function guessMap(headers, keys) {
     const m = {}; for (const k of keys) m[k] = E.guessColumn(headers, E.HINTS[k]); return m;
@@ -57,10 +57,23 @@
     return rows.slice(headerRow + 1).map(r => [r[map.orderId] ?? '', r[map.orderAmount] ?? '', map.cost >= 0 ? (r[map.cost] ?? '') : '', map.status >= 0 ? (r[map.status] ?? '') : ''])
       .filter(r => r.some(c => String(c).trim() !== ''));
   }
+  /** 통화 열이 연결돼 있고 값이 둘 이상이거나(정산 파일 안에서 섞임), 주문 통화≠정산 통화인 줄이 있으면 대조를 멈춘다. */
+  function assertSingleCurrency(body, map) {
+    const norm = v => String(v ?? '').trim().toUpperCase();
+    if (map.currency >= 0) {
+      const set = new Set(body.map(r => norm(r[map.currency])).filter(Boolean));
+      if (set.size > 1) throw Error(`단일 통화만 지원합니다. 정산 파일에 통화가 섞여 있어(${[...set].sort().join(', ')}) 대조를 멈췄습니다. 통화별로 파일을 나눠 따로 대조하세요.`);
+    }
+    if (map.currency >= 0 && map.presentCurrency >= 0) {
+      const diff = body.find(r => norm(r[map.presentCurrency]) && norm(r[map.currency]) && norm(r[map.presentCurrency]) !== norm(r[map.currency]));
+      if (diff) throw Error(`단일 통화만 지원합니다. 고객 결제 통화(${norm(diff[map.presentCurrency])})와 정산 통화(${norm(diff[map.currency])})가 다른 줄이 있어 대조를 멈췄습니다.`);
+    }
+  }
   function toSettleRows(rows, headerRow, map) {
     if (map.settleId < 0 || map.settleAmount < 0) throw Error('정산 파일: 주문번호·정산금액 열을 연결하세요.');
-    return rows.slice(headerRow + 1).map(r => [r[map.settleId] ?? '', r[map.settleAmount] ?? ''])
-      .filter(r => r.some(c => String(c).trim() !== ''));
+    const body = rows.slice(headerRow + 1).filter(r => r.some(c => String(c ?? '').trim() !== ''));
+    assertSingleCurrency(body, map);
+    return body.map(r => [r[map.settleId] ?? '', r[map.settleAmount] ?? '']).filter(r => r.some(c => String(c).trim() !== ''));
   }
 
   return { decodeCsvBytes, parseCsvText, detectHeaderRow, guessMap, toOrderRows, toSettleRows, ORDER_KEYS, SETTLE_KEYS };

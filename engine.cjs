@@ -5,14 +5,16 @@
  * 입력
  *   orders:      [[주문번호, 결제금액, 원가(선택,''=없음), 상태(선택)], ...]   (같은 주문번호 여러 줄 = 상품 줄, 합산)
  *   settlements: [[주문번호, 정산금액], ...]                                  (같은 주문번호 여러 줄 = 분할·환불·중복 가능, 합산)
- *   config:      { feeRatePct:'5.8', tolerance:'1', decimals:'0'|'2', adSpend:'0' }
+ *   config:      { feeRatePct:'5.8', tolerance:'1', decimals:'0'|'2', adSpend:'0', payoutPct:'100' }
+ *                payoutPct  = 1차 지급 비율(%). 기본 100. 쿠팡 주정산처럼 70% 먼저 주고 30% 유보면 70.
+ *                             전액이 들어와도(합산 일치) 정상, 지급 비율만큼만 들어와 있으면 'held'(유보 대기, 이슈 아님)
  *                feeRatePct = "예상 차감률(%)". 마켓 수수료율을 이 도구가 정해 주지 않습니다. 사용자가 정산서로 확인한 값.
  *                tolerance  = 허용 오차(최소 화폐 단위. 원이면 1 = 1원).
  *
  * 돈은 전부 정수(최소 화폐 단위)로 계산합니다. 부동소수점 없음.
  * 예상 정산액 = 반올림(결제금액 × (100% − 차감률)), 주문(취소 제외 줄 합계) 단위로 한 번만 반올림.
  *
- * 상태: ok · split(분할 정산, 합계 일치) · diff · duplicate · missing · orphan · canceled · canceled_paid
+ * 상태: ok · split(분할 정산, 합계 일치) · held(유보 대기) · diff · duplicate · missing · orphan · canceled · canceled_paid
  *       이슈 = diff, duplicate, missing, orphan, canceled_paid
  *
  * 결과는 "다시 확인할 건"이지 "미지급 확정"이 아닙니다(정산 주기·쿠폰 분담·반품 시점 때문에 차이가 날 수 있음).
@@ -80,7 +82,7 @@
   }
 
   function readConfig(c) {
-    const cfg = Object.assign({ feeRatePct: '', tolerance: '1', decimals: '0', adSpend: '0' }, c || {});
+    const cfg = Object.assign({ feeRatePct: '', tolerance: '1', decimals: '0', adSpend: '0', payoutPct: '100' }, c || {});
     const issues = [];
     const dec = String(cfg.decimals).trim() === '2' ? 2 : String(cfg.decimals).trim() === '0' ? 0 : null;
     if (dec === null) issues.push({ table: 'config', i: -1, msg: 'decimals must be 0 or 2' });
@@ -88,12 +90,14 @@
     if (feeBp === null) issues.push({ table: 'config', i: -1, msg: 'feeRatePct must be 0~100 with up to 2 decimals' });
     const tol = /^\d{1,9}$/.test(clean(cfg.tolerance)) ? Number(clean(cfg.tolerance)) : null;
     if (tol === null) issues.push({ table: 'config', i: -1, msg: 'tolerance must be a non-negative integer (minor units)' });
+    const payoutBp = parseBp(cfg.payoutPct);
+    if (payoutBp === null || payoutBp <= 0) issues.push({ table: 'config', i: -1, msg: 'payoutPct must be above 0 and at most 100 (e.g. 70 for Coupang weekly settlement)' });
     let ad = 0;
     if (dec !== null && clean(cfg.adSpend) !== '') {
       ad = parseMoney(cfg.adSpend, dec);
       if (ad === null || ad < 0) { issues.push({ table: 'config', i: -1, msg: 'adSpend must be a non-negative amount' }); ad = 0; }
     }
-    return { dec, feeBp, tol, ad, issues };
+    return { dec, feeBp, tol, ad, payoutBp, issues };
   }
 
   function reconcile(input) {
@@ -101,7 +105,7 @@
     const cfg = readConfig(s.config);
     const issues = cfg.issues.slice();
     if (issues.length) return { ok: false, issues, lines: [], summary: null };
-    const { dec, feeBp, tol } = cfg;
+    const { dec, feeBp, tol, payoutBp } = cfg;
     const fail = (table, i, msg) => issues.push({ table, i, msg });
 
     const orderRows = Array.isArray(s.orders) ? s.orders : [];
@@ -160,6 +164,7 @@
       if (!rows.length) status = 'missing';
       else if (Math.abs(net - expected) <= tol) status = rows.length > 1 ? 'split' : 'ok';
       else if (rows.length > 1 && Math.abs(sum(uniq(rows)) - expected) <= tol) status = 'duplicate';
+      else if (payoutBp < 10000 && Math.abs(net - roundDiv(orderAmount * (10000 - feeBp) * payoutBp, 100000000)) <= tol) status = 'held';
       else status = 'diff';
       lines.push({ ...base, status, orderAmount, expected, settled: net, diff: net - expected, cost });
     }
@@ -185,14 +190,16 @@
     const summary = {
       decimals: dec, feeBp, tolerance: tol,
       orderIds: orders.size, settlementIds: sets.size,
-      count: { ok: 0, split: 0, diff: 0, duplicate: 0, missing: 0, orphan: 0, canceled: 0, canceled_paid: 0, ...count },
+      count: { ok: 0, split: 0, diff: 0, duplicate: 0, missing: 0, orphan: 0, canceled: 0, canceled_paid: 0, held: 0, ...count },
       issueCount: lines.filter(l => ISSUE.has(l.status)).length,
-      salesActive: sum(by('ok', 'split', 'diff', 'duplicate', 'missing').map(l => l.orderAmount)),
+      salesActive: sum(by('ok', 'split', 'diff', 'duplicate', 'missing', 'held').map(l => l.orderAmount)),
+      payoutBp,
+      heldReserve: sum(by('held').map(l => l.expected - l.settled)), // 유보 대기 중인 금액(아직 안 들어온 몫)
       expectedMatched: sum(matched.map(l => l.expected)),
       settledMatched: sum(matched.map(l => l.settled)),
       gapMatched: sum(matched.map(l => l.diff)),
       // 상태별 차이 합계(실제−예상). 중복·정산 없음·주문에 없는 정산이 한 숫자에 섞여 오해되지 않게 따로 둔다.
-      diffBy: Object.fromEntries(['ok', 'split', 'diff', 'duplicate', 'missing', 'orphan', 'canceled', 'canceled_paid'].map(st => [st, sum(by(st).map(l => l.diff))])),
+      diffBy: Object.fromEntries(['ok', 'split', 'diff', 'duplicate', 'missing', 'orphan', 'canceled', 'canceled_paid', 'held'].map(st => [st, sum(by(st).map(l => l.diff))])),
       missingExpected: sum(by('missing').map(l => l.expected)),
       orphanSettled: sum(by('orphan').map(l => l.settled)),
       canceledPaidSettled: sum(by('canceled_paid').map(l => l.settled)),
@@ -210,7 +217,7 @@
 
   const STATUS_KO = {
     ok: '정상', split: '분할 정산(합계 일치)', diff: '금액 차이', duplicate: '중복 정산 의심', missing: '정산 없음',
-    orphan: '주문 파일에 없는 정산', canceled: '취소(정산 없음/상쇄)', canceled_paid: '취소인데 정산됨',
+    orphan: '주문 파일에 없는 정산', canceled: '취소(정산 없음/상쇄)', canceled_paid: '취소인데 정산됨', held: '유보 대기(지급 비율대로 입금)',
   };
 
   /** CSV 수식 주입 방지(= + - @ 로 시작하면 앞에 '). */
@@ -261,6 +268,8 @@
     cost: [/원가/, /매입가/, /cost/i],
     status: [/주문\s*상태/, /클레임/, /^(?!.*정산).*상태/, /financial.?status/i, /status/i],
     settleId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i, /^order$/i],
+    currency: [/^currency$/i, /^통화$/, /통화\s*(단위|코드)/],
+    presentCurrency: [/presentment.?currency/i],
     settleAmount: [/^정산\s*금액$/, /^net$/i, /정산\s*(예정\s*)?금액/, /정산\s*액/, /입금\s*(예정\s*)?금액/, /payout|net|settle/i],
   };
 

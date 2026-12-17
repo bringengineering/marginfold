@@ -20,12 +20,12 @@ for (const f of ['견본_정산_utf8.csv', '견본_정산_euckr.csv']) {
   test(`견본(${f}): 심어 둔 이상 건 수를 정확히 찾는다`, () => {
     const d = load('견본_주문.csv', f);
     assert.deepEqual(d.om, { orderId: 0, orderAmount: 3, cost: 4, status: 2 }); // 열 이름 자동 추측
-    assert.deepEqual(d.sm, { settleId: 0, settleAmount: 1 });
+    assert.deepEqual(d.sm, { settleId: 0, settleAmount: 1, currency: -1, presentCurrency: -1 });
     // 연결하지 않은 열(상품명·수취인)은 엔진 입력에 없다
     assert.ok(d.orders.every(r => r.length === 4 && !r.join('|').includes('가상수취인')));
     const r = E.reconcile({ orders: d.orders, settlements: d.settlements, config: { feeRatePct: truth.feeRatePct, tolerance: truth.tolerance, decimals: '0', adSpend: '0' } });
     assert.equal(r.ok, true); assert.equal(r.issues.length, 0);
-    assert.deepEqual(r.summary.count, { ...truth['심은_건수'] });
+    assert.deepEqual(r.summary.count, { held: 0, ...truth['심은_건수'] }); // 기본 지급비율 100%라 유보(held)는 0
     assert.equal(r.summary.issueCount, 9 + 7 + 6 + 2 + 3);
   });
 }

@@ -52,6 +52,7 @@ th{position:sticky;top:0;background:#f1f5f8;font-weight:700;color:var(--mut)}
 th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
 td.neg{color:var(--bad);font-weight:600}td.pos{color:var(--warn);font-weight:600}
 .tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#eef2f6}
+.tag.held{background:#eef2ff;color:#3b4cca}
 .tag.diff,.tag.missing,.tag.canceled_paid{background:var(--bads);color:var(--bad)}
 .tag.duplicate,.tag.orphan{background:var(--warns);color:var(--warn)}
 .tag.ok,.tag.split{background:var(--oks);color:var(--ok)}
@@ -71,6 +72,9 @@ footer{color:var(--mut);font-size:12px;padding:0 0 40px}
     <div><label for="tol">허용 오차</label><input id="tol" inputmode="numeric" value="1"><div class="hint">이 금액 이하 차이는 "정상"(반올림 차이). 원 단위면 1 = 1원.</div></div>
     <div><label for="dec">금액 단위</label><select id="dec"><option value="0">원 (소수 없음)</option><option value="2">달러·유로 등 (소수 2자리)</option></select></div>
     <div><label for="ad">광고비 합계 (선택)</label><input id="ad" inputmode="decimal" placeholder="0"><div class="hint">순마진에서 한 번에 뺍니다.</div></div>
+  </div>
+  <div class="grid g4" style="margin-top:12px">
+    <div><label for="pay">정산 방식</label><select id="pay"><option value="100">전액 지급 (기본)</option><option value="70">쿠팡 주정산 (70% 지급 · 30% 유보)</option></select><div class="hint">주정산은 정산대상액의 70%만 먼저 들어오고 나머지는 나중에 들어옵니다(쿠팡 개발자센터 지급내역 조회 문서, 2026-12-17 확인). 이때 70%만 들어온 건은 "유보 대기"로 보고 문제로 세지 않습니다.</div></div>
   </div>
 </section>
 
@@ -141,14 +145,16 @@ SOFTWARE.
  * 입력
  *   orders:      [[주문번호, 결제금액, 원가(선택,''=없음), 상태(선택)], ...]   (같은 주문번호 여러 줄 = 상품 줄, 합산)
  *   settlements: [[주문번호, 정산금액], ...]                                  (같은 주문번호 여러 줄 = 분할·환불·중복 가능, 합산)
- *   config:      { feeRatePct:'5.8', tolerance:'1', decimals:'0'|'2', adSpend:'0' }
+ *   config:      { feeRatePct:'5.8', tolerance:'1', decimals:'0'|'2', adSpend:'0', payoutPct:'100' }
+ *                payoutPct  = 1차 지급 비율(%). 기본 100. 쿠팡 주정산처럼 70% 먼저 주고 30% 유보면 70.
+ *                             전액이 들어와도(합산 일치) 정상, 지급 비율만큼만 들어와 있으면 'held'(유보 대기, 이슈 아님)
  *                feeRatePct = "예상 차감률(%)". 마켓 수수료율을 이 도구가 정해 주지 않습니다. 사용자가 정산서로 확인한 값.
  *                tolerance  = 허용 오차(최소 화폐 단위. 원이면 1 = 1원).
  *
  * 돈은 전부 정수(최소 화폐 단위)로 계산합니다. 부동소수점 없음.
  * 예상 정산액 = 반올림(결제금액 × (100% − 차감률)), 주문(취소 제외 줄 합계) 단위로 한 번만 반올림.
  *
- * 상태: ok · split(분할 정산, 합계 일치) · diff · duplicate · missing · orphan · canceled · canceled_paid
+ * 상태: ok · split(분할 정산, 합계 일치) · held(유보 대기) · diff · duplicate · missing · orphan · canceled · canceled_paid
  *       이슈 = diff, duplicate, missing, orphan, canceled_paid
  *
  * 결과는 "다시 확인할 건"이지 "미지급 확정"이 아닙니다(정산 주기·쿠폰 분담·반품 시점 때문에 차이가 날 수 있음).
@@ -216,7 +222,7 @@ SOFTWARE.
   }
 
   function readConfig(c) {
-    const cfg = Object.assign({ feeRatePct: '', tolerance: '1', decimals: '0', adSpend: '0' }, c || {});
+    const cfg = Object.assign({ feeRatePct: '', tolerance: '1', decimals: '0', adSpend: '0', payoutPct: '100' }, c || {});
     const issues = [];
     const dec = String(cfg.decimals).trim() === '2' ? 2 : String(cfg.decimals).trim() === '0' ? 0 : null;
     if (dec === null) issues.push({ table: 'config', i: -1, msg: 'decimals must be 0 or 2' });
@@ -224,12 +230,14 @@ SOFTWARE.
     if (feeBp === null) issues.push({ table: 'config', i: -1, msg: 'feeRatePct must be 0~100 with up to 2 decimals' });
     const tol = /^\d{1,9}$/.test(clean(cfg.tolerance)) ? Number(clean(cfg.tolerance)) : null;
     if (tol === null) issues.push({ table: 'config', i: -1, msg: 'tolerance must be a non-negative integer (minor units)' });
+    const payoutBp = parseBp(cfg.payoutPct);
+    if (payoutBp === null || payoutBp <= 0) issues.push({ table: 'config', i: -1, msg: 'payoutPct must be above 0 and at most 100 (e.g. 70 for Coupang weekly settlement)' });
     let ad = 0;
     if (dec !== null && clean(cfg.adSpend) !== '') {
       ad = parseMoney(cfg.adSpend, dec);
       if (ad === null || ad < 0) { issues.push({ table: 'config', i: -1, msg: 'adSpend must be a non-negative amount' }); ad = 0; }
     }
-    return { dec, feeBp, tol, ad, issues };
+    return { dec, feeBp, tol, ad, payoutBp, issues };
   }
 
   function reconcile(input) {
@@ -237,7 +245,7 @@ SOFTWARE.
     const cfg = readConfig(s.config);
     const issues = cfg.issues.slice();
     if (issues.length) return { ok: false, issues, lines: [], summary: null };
-    const { dec, feeBp, tol } = cfg;
+    const { dec, feeBp, tol, payoutBp } = cfg;
     const fail = (table, i, msg) => issues.push({ table, i, msg });
 
     const orderRows = Array.isArray(s.orders) ? s.orders : [];
@@ -296,6 +304,7 @@ SOFTWARE.
       if (!rows.length) status = 'missing';
       else if (Math.abs(net - expected) <= tol) status = rows.length > 1 ? 'split' : 'ok';
       else if (rows.length > 1 && Math.abs(sum(uniq(rows)) - expected) <= tol) status = 'duplicate';
+      else if (payoutBp < 10000 && Math.abs(net - roundDiv(orderAmount * (10000 - feeBp) * payoutBp, 100000000)) <= tol) status = 'held';
       else status = 'diff';
       lines.push({ ...base, status, orderAmount, expected, settled: net, diff: net - expected, cost });
     }
@@ -321,14 +330,16 @@ SOFTWARE.
     const summary = {
       decimals: dec, feeBp, tolerance: tol,
       orderIds: orders.size, settlementIds: sets.size,
-      count: { ok: 0, split: 0, diff: 0, duplicate: 0, missing: 0, orphan: 0, canceled: 0, canceled_paid: 0, ...count },
+      count: { ok: 0, split: 0, diff: 0, duplicate: 0, missing: 0, orphan: 0, canceled: 0, canceled_paid: 0, held: 0, ...count },
       issueCount: lines.filter(l => ISSUE.has(l.status)).length,
-      salesActive: sum(by('ok', 'split', 'diff', 'duplicate', 'missing').map(l => l.orderAmount)),
+      salesActive: sum(by('ok', 'split', 'diff', 'duplicate', 'missing', 'held').map(l => l.orderAmount)),
+      payoutBp,
+      heldReserve: sum(by('held').map(l => l.expected - l.settled)), // 유보 대기 중인 금액(아직 안 들어온 몫)
       expectedMatched: sum(matched.map(l => l.expected)),
       settledMatched: sum(matched.map(l => l.settled)),
       gapMatched: sum(matched.map(l => l.diff)),
       // 상태별 차이 합계(실제−예상). 중복·정산 없음·주문에 없는 정산이 한 숫자에 섞여 오해되지 않게 따로 둔다.
-      diffBy: Object.fromEntries(['ok', 'split', 'diff', 'duplicate', 'missing', 'orphan', 'canceled', 'canceled_paid'].map(st => [st, sum(by(st).map(l => l.diff))])),
+      diffBy: Object.fromEntries(['ok', 'split', 'diff', 'duplicate', 'missing', 'orphan', 'canceled', 'canceled_paid', 'held'].map(st => [st, sum(by(st).map(l => l.diff))])),
       missingExpected: sum(by('missing').map(l => l.expected)),
       orphanSettled: sum(by('orphan').map(l => l.settled)),
       canceledPaidSettled: sum(by('canceled_paid').map(l => l.settled)),
@@ -346,7 +357,7 @@ SOFTWARE.
 
   const STATUS_KO = {
     ok: '정상', split: '분할 정산(합계 일치)', diff: '금액 차이', duplicate: '중복 정산 의심', missing: '정산 없음',
-    orphan: '주문 파일에 없는 정산', canceled: '취소(정산 없음/상쇄)', canceled_paid: '취소인데 정산됨',
+    orphan: '주문 파일에 없는 정산', canceled: '취소(정산 없음/상쇄)', canceled_paid: '취소인데 정산됨', held: '유보 대기(지급 비율대로 입금)',
   };
 
   /** CSV 수식 주입 방지(= + - @ 로 시작하면 앞에 '). */
@@ -397,6 +408,8 @@ SOFTWARE.
     cost: [/원가/, /매입가/, /cost/i],
     status: [/주문\s*상태/, /클레임/, /^(?!.*정산).*상태/, /financial.?status/i, /status/i],
     settleId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i, /^order$/i],
+    currency: [/^currency$/i, /^통화$/, /통화\s*(단위|코드)/],
+    presentCurrency: [/presentment.?currency/i],
     settleAmount: [/^정산\s*금액$/, /^net$/i, /정산\s*(예정\s*)?금액/, /정산\s*액/, /입금\s*(예정\s*)?금액/, /payout|net|settle/i],
   };
 
@@ -449,7 +462,7 @@ SOFTWARE.
   }
 
   const ORDER_KEYS = ['orderId', 'orderAmount', 'cost', 'status'];
-  const SETTLE_KEYS = ['settleId', 'settleAmount'];
+  const SETTLE_KEYS = ['settleId', 'settleAmount', 'currency', 'presentCurrency'];
 
   function guessMap(headers, keys) {
     const m = {}; for (const k of keys) m[k] = E.guessColumn(headers, E.HINTS[k]); return m;
@@ -464,10 +477,23 @@ SOFTWARE.
     return rows.slice(headerRow + 1).map(r => [r[map.orderId] ?? '', r[map.orderAmount] ?? '', map.cost >= 0 ? (r[map.cost] ?? '') : '', map.status >= 0 ? (r[map.status] ?? '') : ''])
       .filter(r => r.some(c => String(c).trim() !== ''));
   }
+  /** 통화 열이 연결돼 있고 값이 둘 이상이거나(정산 파일 안에서 섞임), 주문 통화≠정산 통화인 줄이 있으면 대조를 멈춘다. */
+  function assertSingleCurrency(body, map) {
+    const norm = v => String(v ?? '').trim().toUpperCase();
+    if (map.currency >= 0) {
+      const set = new Set(body.map(r => norm(r[map.currency])).filter(Boolean));
+      if (set.size > 1) throw Error(`단일 통화만 지원합니다. 정산 파일에 통화가 섞여 있어(${[...set].sort().join(', ')}) 대조를 멈췄습니다. 통화별로 파일을 나눠 따로 대조하세요.`);
+    }
+    if (map.currency >= 0 && map.presentCurrency >= 0) {
+      const diff = body.find(r => norm(r[map.presentCurrency]) && norm(r[map.currency]) && norm(r[map.presentCurrency]) !== norm(r[map.currency]));
+      if (diff) throw Error(`단일 통화만 지원합니다. 고객 결제 통화(${norm(diff[map.presentCurrency])})와 정산 통화(${norm(diff[map.currency])})가 다른 줄이 있어 대조를 멈췄습니다.`);
+    }
+  }
   function toSettleRows(rows, headerRow, map) {
     if (map.settleId < 0 || map.settleAmount < 0) throw Error('정산 파일: 주문번호·정산금액 열을 연결하세요.');
-    return rows.slice(headerRow + 1).map(r => [r[map.settleId] ?? '', r[map.settleAmount] ?? ''])
-      .filter(r => r.some(c => String(c).trim() !== ''));
+    const body = rows.slice(headerRow + 1).filter(r => r.some(c => String(c ?? '').trim() !== ''));
+    assertSingleCurrency(body, map);
+    return body.map(r => [r[map.settleId] ?? '', r[map.settleAmount] ?? '']).filter(r => r.some(c => String(c).trim() !== ''));
   }
 
   return { decodeCsvBytes, parseCsvText, detectHeaderRow, guessMap, toOrderRows, toSettleRows, ORDER_KEYS, SETTLE_KEYS };
@@ -538,7 +564,7 @@ const SLOTS = {
   orders: {title: '주문 파일', desc: '주문번호 · 결제금액 (원가·주문상태는 선택)', keys: T.ORDER_KEYS, hints: [E.HINTS.orderId, E.HINTS.orderAmount, E.HINTS.status],
     fields: [['orderId', '주문번호 *', true], ['orderAmount', '결제금액 *', true], ['cost', '원가 (선택)', false], ['status', '주문상태 (선택: 취소·반품·환불 글자가 있으면 제외)', false]]},
   settle: {title: '정산 파일', desc: '주문번호 · 정산금액 (환불·차감은 음수)', keys: T.SETTLE_KEYS, hints: [E.HINTS.settleId, E.HINTS.settleAmount],
-    fields: [['settleId', '주문번호 *', true], ['settleAmount', '정산금액 *', true]]},
+    fields: [['settleId', '주문번호 *', true], ['settleAmount', '정산금액 *', true], ['currency', '통화 (선택: 둘 이상 섞이면 대조 중단)', false], ['presentCurrency', '고객 결제 통화 (선택: 정산 통화와 다르면 중단)', false]]},
 };
 const state = {orders: null, settle: null};
 
@@ -604,7 +630,7 @@ async function loadFile(kind, file) {
 function setSlot(kind, name, sheets) { state[kind] = {name, sheets, sheet: 0, header: 0, map: {}}; autoMap(kind); slotView(kind); update(); }
 function msg(cls, text) { $('runmsg').replaceChildren(el('div', {class: 'msg ' + cls, text})); }
 
-function config() { return {feeRatePct: $('fee').value, tolerance: $('tol').value, decimals: $('dec').value, adSpend: $('ad').value}; }
+function config() { return {feeRatePct: $('fee').value, tolerance: $('tol').value, decimals: $('dec').value, adSpend: $('ad').value, payoutPct: $('pay').value}; }
 function mapOk(kind) { const st = state[kind]; return !!st && SLOTS[kind].fields.filter(f => f[2]).every(f => st.map[f[0]] >= 0); }
 function update() {
   const feeOk = E.parseBp($('fee').value) !== null;
@@ -614,11 +640,12 @@ function update() {
 
 // ───── 결과 ─────
 let RESULT = null, VIEW = 'issues';
-const TABS = [['issues', '확인할 건'], ['diff', '금액 차이'], ['missing', '정산 없음'], ['duplicate', '중복 의심'], ['orphan', '주문에 없는 정산'], ['canceled_paid', '취소인데 정산됨'], ['ok', '정상'], ['all', '전체']];
+const TABS = [['issues', '확인할 건'], ['diff', '금액 차이'], ['missing', '정산 없음'], ['duplicate', '중복 의심'], ['orphan', '주문에 없는 정산'], ['canceled_paid', '취소인데 정산됨'], ['held', '유보 대기'], ['ok', '정상'], ['all', '전체']];
 const inView = (l, v) => v === 'all' || (v === 'issues' ? E.ISSUE.has(l.status) : v === 'ok' ? (l.status === 'ok' || l.status === 'split') : l.status === v);
 
 function run() {
   $('runmsg').replaceChildren(); $('copied').textContent = '';
+  RESULT = null; $('result').classList.add('hidden'); // 오류 때 이전 결과가 남아 보이지 않게
   try {
     const o = state.orders, s = state.settle;
     const orders = T.toOrderRows(o.sheets[o.sheet].rows, o.header, o.map);
@@ -640,6 +667,7 @@ function render() {
     stat('금액 차이 + 정산 없음 합계', f(lack), '실제 − 예상 (음수 = 덜 받음)', lack < 0 ? 'bad' : ''),
     stat('중복 의심 합계', f(s.diffBy.duplicate), '같은 금액이 두 번 이상 정산된 주문의 초과분'),
     stat('주문 파일에 없는 정산', f(s.orphanSettled), `${s.count.orphan}건`),
+    ...(s.count.held ? [stat('유보 대기', `${s.count.held}건`, `아직 안 들어온 몫 ${f(s.heldReserve)}`)] : []),
     stat('실제 평균 차감률', E.fmtBp(s.effectiveFeeBp), `가정 ${E.fmtBp(s.feeBp)} · 정상+차이 주문 기준`),
     stat('순마진 (원가 입력분)', s.margin.ordersWithCost ? f(s.margin.netProfit) : '-', s.margin.ordersWithCost ? `마진율 ${E.fmtBp(s.margin.marginBp)} · 원가 있는 ${s.margin.ordersWithCost}건` + (s.margin.ordersWithoutCost ? ` (원가 없는 ${s.margin.ordersWithoutCost}건 제외)` : '') : '원가 열을 연결하면 계산됩니다'),
   );

@@ -60,3 +60,75 @@ test('쿠팡 주정산 70% 지급: 그대로 넣으면 금액 차이로 잡힘(�
   const r2 = E.reconcile({ orders: [['C1','10000','','']], settlements: [['C1','6300'], ['C1','2700']], config: { feeRatePct: '10' } });
   assert.equal(r2.lines[0].status, 'split'); // 여러 줄 합산이 맞음 = 문제 아님
 });
+
+// ───────── 쿠팡 주정산 유보(payoutPct) ─────────
+const cfg70 = { feeRatePct: '10', payoutPct: '70' };
+test('유보: 70%만 들어온 건은 held(이슈 아님), 요약에 유보 대기 몫이 나온다', () => {
+  const r = E.reconcile({ orders: [['C1','10000','',''], ['C2','10000','','']], settlements: [['C1','6300'], ['C2','6300']], config: cfg70 });
+  assert.deepEqual(r.lines.map(l => l.status), ['held', 'held']);
+  assert.equal(r.summary.issueCount, 0);
+  assert.equal(r.summary.count.held, 2);
+  assert.equal(r.summary.heldReserve, 2 * (9000 - 6300));
+});
+test('유보: 전액(합산 일치)·유보분 추가 입금은 정상, 엉뚱한 금액은 여전히 diff', () => {
+  const r = E.reconcile({ orders: [['A','10000','',''], ['B','10000','',''], ['D','10000','','']],
+    settlements: [['A','9000'], ['B','6300'], ['B','2700'], ['D','6000']], config: cfg70 });
+  const by = Object.fromEntries(r.lines.map(l => [l.id, l.status]));
+  assert.equal(by.A, 'ok'); assert.equal(by.B, 'split'); assert.equal(by.D, 'diff');
+});
+test('유보: 기본(100%)에서는 70% 입금이 그대로 diff, 정산 없음은 유보여도 missing', () => {
+  const a = E.reconcile({ orders: [['C1','10000','','']], settlements: [['C1','6300']], config: { feeRatePct: '10' } });
+  assert.equal(a.lines[0].status, 'diff');
+  const b = E.reconcile({ orders: [['C1','10000','','']], settlements: [], config: cfg70 });
+  assert.equal(b.lines[0].status, 'missing');
+});
+test('유보: 반올림은 주문 단위로 한 번만 (정수 계산, 허용오차 0)', () => {
+  // 3333 × 0.9 × 0.7 = 2099.79 → 2100
+  const r = E.reconcile({ orders: [['R','3333','','']], settlements: [['R','2100']], config: { feeRatePct: '10', payoutPct: '70', tolerance: '0' } });
+  assert.equal(r.lines[0].status, 'held');
+  const r2 = E.reconcile({ orders: [['R','3333','','']], settlements: [['R','2099']], config: { feeRatePct: '10', payoutPct: '70', tolerance: '0' } });
+  assert.equal(r2.lines[0].status, 'diff');
+});
+test('유보: payoutPct 값 검증(0·101·글자는 설정 오류)', () => {
+  for (const bad of ['0', '101', 'abc', '']) {
+    const r = E.reconcile({ orders: [], settlements: [], config: { feeRatePct: '10', payoutPct: bad } });
+    assert.equal(r.ok, false, bad);
+  }
+});
+test('유보: 취소·고아·분류 합계 불변식(held 포함 줄 수 = 주문+고아)', () => {
+  const r = E.reconcile({ orders: [['H','10000','',''], ['X','500','','취소'], ['Y','1000','','']], settlements: [['H','6300'], ['Z','50']], config: cfg70 });
+  const total = Object.values(r.summary.count).reduce((a, b) => a + b, 0);
+  assert.equal(total, r.lines.length);
+  assert.equal(r.lines.length, 4);
+});
+
+// ───────── 통화 섞임 ─────────
+const SH = ['Transaction Date','Type','Order','Payout Status','Amount','Fee','Net','Presentment Amount','Presentment Currency','Currency'];
+const row = (o, net, pc, c) => ['2026-12-01','charge',o,'paid','100','3',net,'100',pc,c];
+test('통화: 한 파일에 USD·EUR가 섞이면 대조를 멈춘다(단일 통화만 지원 경고)', () => {
+  const rows = [SH, row('#1','97','USD','USD'), row('#2','90','EUR','EUR')];
+  const m = T.guessMap(SH, T.SETTLE_KEYS);
+  assert.equal(SH[m.currency], 'Currency'); assert.equal(SH[m.presentCurrency], 'Presentment Currency');
+  assert.throws(() => T.toSettleRows(rows, 0, m), /단일 통화만 지원.*EUR, USD/);
+});
+test('통화: 고객 결제 통화와 정산 통화가 다른 줄이 있으면 멈춘다', () => {
+  const rows = [SH, row('#1','97','USD','USD'), row('#2','80','GBP','USD')];
+  assert.throws(() => T.toSettleRows(rows, 0, T.guessMap(SH, T.SETTLE_KEYS)), /단일 통화만 지원.*GBP.*USD/);
+});
+test('통화: 모두 같은 통화면(대소문자·공백 차이 포함) 통과, 통화 열이 없으면 검사 안 함', () => {
+  const ok = [SH, row('#1','97','USD','USD'), row('#2','97',' usd','usd ')];
+  assert.equal(T.toSettleRows(ok, 0, T.guessMap(SH, T.SETTLE_KEYS)).length, 2);
+  const H2 = ['Order','Net'];
+  assert.equal(T.toSettleRows([H2, ['#1','97'], ['#2','90']], 0, T.guessMap(H2, T.SETTLE_KEYS)).length, 2);
+});
+test('통화: 통화 값이 빈 줄은 무시(환불·조정 줄에 비는 경우)', () => {
+  const rows = [SH, row('#1','97','USD','USD'), row('#2','97','','')];
+  assert.equal(T.toSettleRows(rows, 0, T.guessMap(SH, T.SETTLE_KEYS)).length, 2);
+});
+
+test('유보: 정확히 .5인 경계는 올림(나눗셈 기준이 1이라도 틀리면 잡힘)', () => {
+  // 50 × 0.9 × 0.7 = 31.5 → 올림
+  const exp = String(Math.round(50 * 63 / 100 + 1e-9));
+  const r = E.reconcile({ orders: [['E','50','','']], settlements: [['E', exp]], config: { feeRatePct: '10', payoutPct: '70', tolerance: '0' } });
+  assert.equal(r.lines[0].status, 'held');
+});

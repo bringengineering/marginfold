@@ -11,8 +11,8 @@ import { E, shape, loadCsvPair } from './agent-core.mjs';
 
 const CONFIG_SCHEMA = {
   type: 'object',
-  description: 'feeRatePct: 예상 차감률(%) — 사용자가 정산서로 확인한 값을 쓰세요(추측 금지). tolerance: 허용 오차(최소 화폐 단위, 기본 1). decimals: "0"(원) 또는 "2"(센트). adSpend: 광고비 합계(선택).',
-  properties: { feeRatePct: { type: 'string' }, tolerance: { type: 'string' }, decimals: { type: 'string', enum: ['0', '2'] }, adSpend: { type: 'string' } },
+  description: 'feeRatePct: 예상 차감률(%) — 사용자가 정산서로 확인한 값을 쓰세요(추측 금지). tolerance: 허용 오차(최소 화폐 단위, 기본 1). decimals: "0"(원) 또는 "2"(센트). adSpend: 광고비 합계(선택). payoutPct: 1차 지급 비율(%), 기본 "100". 쿠팡 주정산처럼 70%만 먼저 지급되면 "70"(그 비율만큼만 입금된 건은 held=유보 대기로 분류, 문제 아님).',
+  properties: { feeRatePct: { type: 'string' }, tolerance: { type: 'string' }, decimals: { type: 'string', enum: ['0', '2'] }, adSpend: { type: 'string' }, payoutPct: { type: 'string' } },
   required: ['feeRatePct'],
 };
 const TOOLS = [
