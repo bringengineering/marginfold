@@ -256,12 +256,12 @@
   }
 
   const HINTS = {
-    orderId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i],
+    orderId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i, /^order$/i, /^name$/i],
     orderAmount: [/^(총\s*)?결제\s*금액$/, /결제\s*금액/, /주문\s*금액/, /판매\s*금액/, /상품\s*주문\s*금액/, /(order )?(total|amount)/i],
     cost: [/원가/, /매입가/, /cost/i],
-    status: [/주문\s*상태/, /클레임/, /상태/, /status/i],
-    settleId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i],
-    settleAmount: [/정산\s*(예정\s*)?금액/, /정산\s*액/, /입금\s*(예정\s*)?금액/, /payout|net|settle/i],
+    status: [/주문\s*상태/, /클레임/, /^(?!.*정산).*상태/, /financial.?status/i, /status/i],
+    settleId: [/^(상품)?주문\s*번호$/, /주문\s*번호/, /order.?(id|no|number)/i, /^order$/i],
+    settleAmount: [/^정산\s*금액$/, /^net$/i, /정산\s*(예정\s*)?금액/, /정산\s*액/, /입금\s*(예정\s*)?금액/, /payout|net|settle/i],
   };
 
   return { reconcile, parseMoney, parseBp, roundDiv, expectedSettle, fmtMoney, fmtBp, toCsv, inquiryText, guessColumn, HINTS, STATUS_KO, ISSUE, csvCell };
