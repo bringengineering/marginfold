@@ -16,4 +16,7 @@ put("/*@@SAMPLE_ORDERS@@*/''", js(rd('samples/견본_주문.csv')));
 put("/*@@SAMPLE_SETTLE@@*/''", js(rd('samples/견본_정산_utf8.csv')));
 writeFileSync(join(root, 'app.html'), t);
 const urls = [...new Set(t.match(/https?:\/\/[^\s"'<>)]+/g) || [])];
-console.log(`app.html ${(t.length / 1024).toFixed(0)}KB · 외부 주소 문자열: ${urls.length ? urls.join(', ') : '없음'}`);
+// 링크 표기일 뿐 요청을 만들지 않는 것: canonical 주소, SVG 이름공간. 이 둘 외의 외부 주소가 생기면 여기에 나타난다.
+const ALLOWED = [/^https:\/\/bringengineering\.github\.io\/marginfold\/app\.html$/, /^http:\/\/www\.w3\.org\/2000\/svg$/];
+const extra = urls.filter(u => !ALLOWED.some(r => r.test(u)));
+console.log(`app.html ${(t.length / 1024).toFixed(0)}KB · 외부 주소 문자열: ${extra.length ? extra.join(', ') : '없음(canonical·SVG 이름공간 제외)'}`);

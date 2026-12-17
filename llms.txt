@@ -1,8 +1,10 @@
 # Marginfold
+
+Live: https://bringengineering.github.io/marginfold/ · App: https://bringengineering.github.io/marginfold/app.html · Source: https://github.com/bringengineering/marginfold
 > Deterministic order × marketplace-payout reconciliation for sellers and AI agents. Integer math, zero dependencies, zero network. Finds missing payouts, amount differences, duplicate payouts, payouts without orders, and cancelled-but-paid orders; computes effective fee rate and net margin.
 
 ## Tools (MCP: marginfold-mcp.mjs)
-- marginfold_reconcile: orders [id, amount, cost|"", status|""], settlements [id, amount], config {feeRatePct (required, take it from the user's payout statement; never guess), tolerance, decimals "0"|"2", adSpend}
+- marginfold_reconcile: orders [id, amount, cost|"", status|""], settlements [id, amount], config {feeRatePct (required, take it from the user's payout statement; never guess), tolerance, decimals "0"|"2", adSpend, payoutPct (default "100"; "70" for Coupang weekly settlement: 70% paid first, rows paid at that ratio are classed `held`, not issues)}
 - marginfold_reconcile_files: same from two local .csv files (columns guessed from headers; check columnMapping)
 - marginfold_validate: format check only
 
