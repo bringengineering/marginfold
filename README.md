@@ -1,7 +1,6 @@
-# Marginfold — 주문 × 정산 대조기 (로컬 MVP)
+# Marginfold — 주문 × 정산 대조기
 
-> 상태: **로컬 저장소 전용. GitHub·배포·npm·결제 연결 없음** (대표 승인 전).
-> 시장조사 근거: `~/apps/_research/2026-12-platform/시장조사.md`
+> 바로 쓰기: https://bringengineering.github.io/marginfold/ · 모든 기능 무료 · 파일은 브라우저 밖으로 나가지 않습니다.
 
 주문 파일과 마켓 정산 파일을 주문번호로 건별 대조해 **정산 없음 · 금액 차이 · 중복 의심 · 주문에 없는 정산 · 취소인데 정산됨**을 찾고, 실제 평균 차감률과 순마진을 계산합니다. 서버 없음(브라우저 전용, CSP로 네트워크 차단) + MCP + CLI.
 
@@ -11,7 +10,7 @@
 | `engine.cjs` | **계산은 여기 한 곳.** 정수 연산, 의존성 0. 브라우저·CLI·MCP 공유 |
 | `tabular.cjs` | CSV 해석(UTF-8/BOM/EUC-KR), 머리글 줄 탐지, 열 연결 |
 | `app.html` | 작업 화면(빌드 산출물: 엔진·fflate·견본 인라인). `node scripts/build.mjs` |
-| `index.html` | 랜딩(가격은 **가정** 표시) |
+| `index.html` | 랜딩 |
 | `agent-cli.mjs` / `marginfold-mcp.mjs` / `agent-core.mjs` | CLI / MCP(stdio) / 공통 결과 모양 |
 | `test/` | 시험 23개: 단위 + 견본 종단 + **독립 참조 구현과 무작위 400판 교차 검산** |
 | `samples/` | 합성(가상) 견본. 이상 건 수는 `견본_정답.json` |
@@ -41,7 +40,7 @@ MCP 설정: `{"mcpServers":{"marginfold":{"command":"node","args":["<경로>/mar
 - 마켓별 정산 규칙(쿠폰 분담, 부분 취소, 정산 시차)은 모델링하지 않음. 그래서 결과는 "다시 확인할 건".
 - 부가세·소득세 계산 안 함. 세무 판단 아님.
 - 브라우저 종단 시험은 ego-browser로 1회 수행(견본·EUC-KR CSV·xlsx·네트워크 차단). 자동화 시험 코드로 남기진 않음.
-- 가격(무료 + $19 팩)은 **가정**. 앱은 현재 전 기능 무료, 결제 코드 없음.
+- 현재 전 기능 무료, 결제 코드 없음.
 - 엑셀이 긴 주문번호를 숫자로 저장하면 15자리 넘는 부분이 깨짐 → 텍스트로 저장.
 
 ## 다음 후보 (우선순위 순)

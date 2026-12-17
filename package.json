@@ -1,7 +1,7 @@
 {
   "name": "marginfold-mcp",
   "version": "0.1.0",
-  "description": "Deterministic order × marketplace-payout reconciliation engine for sellers and AI agents. Zero-dependency MCP server and CLI. (local MVP, unpublished)",
+  "description": "Deterministic order × marketplace-payout reconciliation engine for sellers and AI agents. Zero-dependency MCP server and CLI.",
   "type": "module",
   "bin": { "marginfold-mcp": "marginfold-mcp.mjs", "marginfold": "agent-cli.mjs" },
   "scripts": { "test": "node --test test/", "build": "node scripts/build.mjs", "samples": "node scripts/make-samples.mjs" },

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Marginfold — 주문 파일과 정산 파일, 10초 만에 맞춰 보기</title>
+<title>Marginfold — 주문 파일과 정산 파일, 건별로 맞춰 보기</title>
 <meta name="description" content="마켓 정산서가 내 주문과 맞는지 건별로 대조합니다. 빠진 정산·중복·금액 차이·취소인데 정산된 건을 찾고 순마진까지. 파일은 브라우저 밖으로 나가지 않습니다. MCP·CLI 제공.">
 <style>
 :root{--ink:#17202a;--mut:#5b6672;--line:#e3e8ee;--bg:#f6f8fa;--acc:#0f766e;--acc2:#115e59;--accs:#e6f4f2;--warn:#b45309;--warns:#fff7ed}
@@ -39,11 +39,11 @@ footer{padding:30px 0 50px;font-size:13px;color:var(--mut)}
 </style>
 </head>
 <body>
-<div class="w"><nav><span class="logo">Margin<b>fold</b></span><span class="sp"></span><a href="#how">사용법</a><a href="#agents">AI 에이전트</a><a href="#price">가격(가정)</a><a class="btn pri" href="app.html">작업 화면 열기</a></nav></div>
+<div class="w"><nav><span class="logo">Margin<b>fold</b></span><span class="sp"></span><a href="#how">사용법</a><a href="#agents">AI 에이전트</a><a href="#price">가격</a><a class="btn pri" href="app.html">작업 화면 열기</a></nav></div>
 
 <header class="hero"><div class="w">
   <span class="badge">🔒 파일이 이 브라우저 밖으로 나가지 않습니다 · 가입 없음</span>
-  <h1>마켓 정산서가 내 주문과 맞는지,<br>10초 만에 건별로 맞춰 봅니다</h1>
+  <h1>마켓 정산서가 내 주문과 맞는지,<br>건별로 맞춰 봅니다</h1>
   <p>주문 파일과 정산 파일을 올리면 <b>빠진 정산, 중복 정산, 금액 차이, 취소했는데 정산된 건</b>을 찾아 주고, 실제 평균 차감률과 순마진까지 계산합니다. 마켓에 보낼 확인 요청문도 만들어 줍니다.</p>
   <div class="row"><a class="btn pri" href="app.html">지금 해 보기</a><a class="btn" href="app.html#demo">견본 데이터로 보기</a></div>
 </div></header>
@@ -94,17 +94,15 @@ footer{padding:30px 0 50px;font-size:13px;color:var(--mut)}
 # CLI
 node agent-cli.mjs --orders 주문.csv --settlements 정산.csv --fee 5.8 --format text
 # 종료 코드: 0=차이 없음, 3=확인할 건 있음</code></pre>
-  <p class="small">현재는 로컬 저장소 상태이며 npm·레지스트리에는 게시하지 않았습니다.</p>
+  <p class="small">소스와 MCP 서버: <a href="https://github.com/bringengineering/marginfold">github.com/bringengineering/marginfold</a></p>
 </div></section>
 
 <section id="price" class="alt"><div class="w">
-  <h2>가격 <span class="assume">가정 · 미확정</span></h2>
-  <p class="lead">아래는 시장조사(2026-12-16)를 바탕으로 한 <b>검증 전 가설</b>입니다. 지금 버전은 모든 기능이 열려 있고 결제 연결도 없습니다.</p>
+  <h2>가격</h2>
+  <p class="lead">지금은 <b>모든 기능 무료</b>입니다. 가입·카드 등록 없이 바로 쓰세요.</p>
   <div class="grid">
-    <div class="card"><h3>무료</h3><div class="price">0원</div><p>브라우저에서 대조·요약·상태별 보기. 가입 없음.</p></div>
-    <div class="card"><h3>팩 (가정)</h3><div class="price">$19 <span class="small">1회, 가정</span></div><p>무제한 줄 수·CSV 내보내기·문의문·설정 저장 등 (어디까지 유료로 할지도 가정).</p></div>
+    <div class="card"><h3>무료</h3><div class="price">0원</div><p>브라우저에서 대조·요약·상태별 보기, CSV 내보내기, 마켓 문의문. 가입 없음.</p></div>
   </div>
-  <p class="small" style="margin-top:18px">가격을 이렇게 가정한 근거(확인일 2026-12-16): 같은 일을 하는 외주가 크몽에서 <b>49,000원~349,000원</b>(<a href="https://kmong.com/gig/809204">링크</a>), Shopify 정산 앱 A2X <b>월 38,910원~</b>(<a href="https://apps.shopify.com/a2x">링크</a>), TrueProfit <b>월 46,961원~</b>(<a href="https://apps.shopify.com/trueprofit">링크</a>, KRW 환산 표시).</p>
 </div></section>
 
 <section><div class="w">
@@ -116,6 +114,6 @@ node agent-cli.mjs --orders 주문.csv --settlements 정산.csv --fee 5.8 --form
   <details><summary>Orderfold와 무슨 관계인가요?</summary><p>같은 방식(서버 없음·결정적 계산·MCP)의 자매 도구입니다. Orderfold는 주문 → 거래처별 발주서, Marginfold는 주문 → 정산 검산입니다.</p></details>
 </div></section>
 
-<footer><div class="w">Marginfold · 로컬 MVP(미배포) · 계산 엔진은 정수 연산만 쓰며 독립 구현과의 교차 시험을 통과했습니다 · 이 도구는 세무·법률 자문이 아닙니다.</div></footer>
+<footer><div class="w">Marginfold · 자매 도구 <a href="https://bringengineering.github.io/orderfold/">Orderfold</a> · 계산 엔진은 정수 연산만 쓰며 독립 구현과의 교차 시험을 통과했습니다 · 이 도구는 세무·법률 자문이 아닙니다.</div></footer>
 </body>
 </html>
